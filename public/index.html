@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Smart Stop Assistant</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 40px;
+      max-width: 600px;
+      margin: auto;
+    }
+    h1 {
+      font-size: 28px;
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      margin-bottom: 12px;
+    }
+    input {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+    }
+    .stop-field {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .stop-field input {
+      flex: 1;
+    }
+    .add-btn {
+      padding: 8px 12px;
+      font-size: 20px;
+      cursor: pointer;
+    }
+    button[type="submit"] {
+      margin-top: 15px;
+      padding: 10px 20px;
+      font-size: 16px;
+    }
+    #result {
+      margin-top: 30px;
+      padding: 20px;
+      border: 1px solid #ccc;
+    }
+  </style>
+</head>
+<body>
+  <h1>Smart Stop Assistant</h1>
+  <form id="smartstop-form">
+    <label>Origin:
+      <input type="text" id="origin" placeholder="e.g. bd Moscova 5, Chisinau" required />
+    </label>
+
+    <label>Destination:
+      <input type="text" id="destination" placeholder="e.g. Iasi or Mircea cel Bătrân 25" required />
+    </label>
+
+    <label>Stop Type / Brand:</label>
+    <div id="stop-container">
+      <div class="stop-field">
+        <input type="text" name="keyword" class="stop-keyword" placeholder="e.g. mcdonalds, rompetrol, sushi" required />
+        <button type="button" class="add-btn" onclick="addStopField()">➕</button>
+      </div>
+    </div>
+
+    <button type="submit">Find Smart Stop</button>
+  </form>
+
+  <div id="result"></div>
+
+  <script>
+    function addStopField() {
+      const container = document.getElementById('stop-container');
+      container.querySelectorAll('.add-btn').forEach(btn => btn.remove());
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'stop-field';
+      wrapper.innerHTML = `
+        <input type="text" name="keyword" class="stop-keyword" placeholder="e.g. mcdonalds, rompetrol, sushi" required />
+        <button type="button" class="add-btn" onclick="addStopField()">➕</button>
+      `;
+      container.appendChild(wrapper);
+    }
+
+    const form = document.getElementById('smartstop-form');
+    const resultDiv = document.getElementById('result');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      resultDiv.innerHTML = '<em>Searching for best stop…</em>';
+
+      const clean = str => str.trim();
+      const origin = clean(document.getElementById('origin').value);
+      const destination = clean(document.getElementById('destination').value);
+
+      const keywordInputs = document.querySelectorAll('.stop-keyword');
+      const keywords = Array.from(keywordInputs).map(input => clean(input.value)).filter(val => val !== '');
+
+      const data = { origin, destination, keywords };
+
+      try {
+        const res = await fetch('/smart-stop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        const json = await res.json();
+
+        if (!json.stops || json.stops.length === 0) {
+          resultDiv.innerHTML = '<strong>No good stops found.</strong>';
+        } else {
+          let html = '<h3>Best Stops Found:</h3>';
+
+          json.stops.forEach(({ keyword, stop }) => {
+            html += `
+              <div style="margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">
+                <strong>${keyword}:</strong> ${stop.name}<br>
+                Lat/Lng: ${stop.location.lat}, ${stop.location.lng}<br>
+                Extra Time: ${Math.round(stop.detourSeconds / 60)} min<br><br>
+                <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${stop.location.lat},${stop.location.lng}" target="_blank">
+                  🧭 Open Route in Google Maps
+                </a>
+              </div>
+            `;
+          });
+
+          // ✅ Optimized route link for all stops
+          const allWaypoints = json.stops
+            .map(({ stop }) => `${stop.location.lat},${stop.location.lng}`)
+            .join('|');
+
+            const fullRouteLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${encodeURIComponent(allWaypoints)}`;
+
+
+          html += `
+            <hr>
+            <div style="margin-top: 20px;">
+              <strong>Optimized Route with All Stops:</strong><br>
+              <a href="${fullRouteLink}" target="_blank">🧭 Open Full Route in Google Maps</a>
+            </div>
+          `;
+
+          resultDiv.innerHTML = html;
+        }
+      } catch (err) {
+        console.error(err);
+        resultDiv.innerHTML = '<strong>Error occurred. Check console.</strong>';
+      }
+    });
+
+    function initAutocomplete() {
+      new google.maps.places.Autocomplete(document.getElementById('origin'), {
+        types: ['geocode']
+      });
+      new google.maps.places.Autocomplete(document.getElementById('destination'), {
+        types: ['geocode']
+      });
+    }
+
+    window.initAutocomplete = initAutocomplete;
+
+    window.onload = function () {
+      if (typeof google === 'object' && typeof google.maps === 'object') {
+        initAutocomplete();
+      }
+    };
+  </script>
+
+  <script
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDrhkska49ZGhhPq_jRABzZeQlAbocmcJw&libraries=places&callback=initAutocomplete"
+    async
+    defer
+  ></script>
+</body>
+</html>
+
+
