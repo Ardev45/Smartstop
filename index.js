@@ -9,12 +9,12 @@ dotenv.config();
 
 const app = express();
 app.use(express.json());
-app.use(express.static('public'));
+app.use(express.static('public')); // Serve static files
 
+// ───────────── Test endpoint ─────────────
 app.get('/test/geocode', async (req, res) => {
   const address = req.query.address;
   if (!address) return res.status(400).send('Missing address param');
-
   try {
     const coords = await getCoordinates(address);
     res.json(coords);
@@ -24,6 +24,7 @@ app.get('/test/geocode', async (req, res) => {
   }
 });
 
+// ───────────── Main Smart-Stop endpoint ─────────────
 app.post('/smart-stop', async (req, res) => {
   const { origin, destination, keywords } = req.body;
 
@@ -43,7 +44,7 @@ app.post('/smart-stop', async (req, res) => {
     );
     console.log('🛣️ Base route duration:', baseRoute.duration);
 
-    // ➕ NEW LOGIC: Handle exactly 2 keywords as a combo
+    // ── Combo logic for EXACTLY 2 keywords ──
     if (keywords.length === 2) {
       const [firstStops, secondStops] = await Promise.all([
         getStopsAlongRoute(originCoords, destinationCoords, keywords[0]),
@@ -65,7 +66,18 @@ app.post('/smart-stop', async (req, res) => {
         return res.status(404).json({ message: 'No optimal stop combination found' });
       }
 
-      const mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${combo.stops.map(s => encodeURIComponent(`${s.location.lat},${s.location.lng}`)).join('|')}`;
+      // 🔑 Filter out stops already at destination
+      const validStops = combo.stops.filter(s => !s.isAtDestination);
+
+      const waypoints = combo.stops
+        .filter(s => !s.isAtDestination)
+        .map(s => `${s.location.lat},${s.location.lng}`)
+        .join('|');
+
+      const mapsLink = waypoints
+        ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(waypoints)}`
+        : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
+      
 
       return res.json({
         stops: [
@@ -77,7 +89,7 @@ app.post('/smart-stop', async (req, res) => {
       });
     }
 
-    // 🔁 FALLBACK: Old logic for 1 or more than 2 keywords
+    // ── Fallback: single-keyword or >2-keyword logic ──
     const results = [];
 
     for (const keyword of keywords) {
@@ -105,7 +117,17 @@ app.post('/smart-stop', async (req, res) => {
       return res.status(404).json({ message: 'No optimal stops found for any keyword' });
     }
 
-    const mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${results.map(r => encodeURIComponent(`${r.stop.location.lat},${r.stop.location.lng}`)).join('|')}`;
+    // 🔑 Filter out destination-overlapping stops for the URL
+    const validStops = results.filter(r => !r.stop.isAtDestination);
+
+    const waypoints = results
+      .filter(r => !r.stop.isAtDestination)
+      .map(r => `${r.stop.location.lat},${r.stop.location.lng}`)
+      .join('|');
+
+    const mapsLink = waypoints
+      ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(waypoints)}`
+      : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
 
     res.json({ stops: results, mapsLink });
   } catch (err) {
@@ -114,15 +136,12 @@ app.post('/smart-stop', async (req, res) => {
   }
 });
 
-app.get('/test/google', async (req, res) => {
+// ───────────── Simple API test endpoint ─────────────
+app.get('/test/google', async (_req, res) => {
   try {
     const result = await axios.get('https://maps.googleapis.com/maps/api/geocode/json', {
-      params: {
-        address: 'Chisinau',
-        key: process.env.GOOGLE_MAPS_API_KEY
-      }
+      params: { address: 'Chisinau', key: process.env.GOOGLE_MAPS_API_KEY }
     });
-
     res.json(result.data);
   } catch (error) {
     console.error('Geocode fetch error:', error.response?.data || error.message);
@@ -130,9 +149,11 @@ app.get('/test/google', async (req, res) => {
   }
 });
 
+// ───────────── Start server ─────────────
 app.listen(3000, () => {
   console.log('✅ Server running on http://localhost:3000');
 });
+
 
 
 

@@ -112,31 +112,44 @@
 
         const json = await res.json();
 
+        const allAtDestination = json.stops.length > 0 && json.stops.every(({ stop }) => stop.isAtDestination);
+
+        if (allAtDestination) {
+          resultDiv.innerHTML = '<strong>Best stop is already at or near your destination. No detour needed!</strong>';
+          // Optionally, show a direct route link
+          resultDiv.innerHTML += `<br><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}" target="_blank">🧭 Open Direct Route in Google Maps</a>`;
+          return;
+        }
+
         if (!json.stops || json.stops.length === 0) {
           resultDiv.innerHTML = '<strong>No good stops found.</strong>';
         } else {
           let html = '<h3>Best Stops Found:</h3>';
 
           json.stops.forEach(({ keyword, stop }) => {
-            html += `
-              <div style="margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">
-                <strong>${keyword}:</strong> ${stop.name}<br>
-                Lat/Lng: ${stop.location.lat}, ${stop.location.lng}<br>
-                Extra Time: ${Math.round(stop.detourSeconds / 60)} min<br><br>
-                <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${stop.location.lat},${stop.location.lng}" target="_blank">
-                  🧭 Open Route in Google Maps
-                </a>
-              </div>
-            `;
-          });
+  html += `
+    <div style="margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">
+      <strong>${keyword}:</strong> ${stop.name}<br>
+      Lat/Lng: ${stop.location.lat}, ${stop.location.lng}<br>
+      Extra Time: ${Math.round(stop.detourSeconds / 60)} min<br><br>
+      ${!stop.isAtDestination ? `
+        <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${stop.location.lat},${stop.location.lng}" target="_blank">
+          🧭 Open Route in Google Maps
+        </a><br>
+      ` : `
+        <em>Note: This stop is already at your destination.</em><br>
+      `}
+    </div>
+  `;
+});
 
-          // ✅ Optimized route link for all stops
+
           const allWaypoints = json.stops
+            .filter(({ stop }) => !stop.isAtDestination)
             .map(({ stop }) => `${stop.location.lat},${stop.location.lng}`)
             .join('|');
 
-            const fullRouteLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${encodeURIComponent(allWaypoints)}`;
-
+          const fullRouteLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${encodeURIComponent(allWaypoints)}`;
 
           html += `
             <hr>
@@ -155,12 +168,8 @@
     });
 
     function initAutocomplete() {
-      new google.maps.places.Autocomplete(document.getElementById('origin'), {
-        types: ['geocode']
-      });
-      new google.maps.places.Autocomplete(document.getElementById('destination'), {
-        types: ['geocode']
-      });
+      new google.maps.places.Autocomplete(document.getElementById('origin'), { types: ['geocode'] });
+      new google.maps.places.Autocomplete(document.getElementById('destination'), { types: ['geocode'] });
     }
 
     window.initAutocomplete = initAutocomplete;
@@ -179,5 +188,6 @@
   ></script>
 </body>
 </html>
+
 
 

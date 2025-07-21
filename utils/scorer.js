@@ -34,10 +34,11 @@ async function findBestStop(origin, destination, baseRoute, pois) {
       console.log(`🏁 POI "${poi.name}" is within ${Math.round(dist)}m of destination — selected as best stop.`);
       return {
         ...poi,
-        detourSeconds: 0
+        detourSeconds: 0,
+        isAtDestination: true
       };
     }
-  }
+  }  
 
   for (const poi of pois) {
     const poiLocation = `${poi.location.lat},${poi.location.lng}`;
@@ -64,7 +65,12 @@ async function findBestStop(origin, destination, baseRoute, pois) {
       console.log(`🧪 ${label} → Detour: ${Math.round(detour / 60)} min`);
 
       if (detour < bestScore) {
-        best = { ...poi, detourSeconds: detour };
+        const isAtDestination = getDistanceMeters(poi.location.lat, poi.location.lng, destLat, destLng) <= thresholdMeters;
+        best = {
+          ...poi,
+          detourSeconds: detour,
+          isAtDestination
+        };
         bestScore = detour;
         console.log(`🏆 New best stop: ${label}`);
       }
@@ -88,14 +94,20 @@ async function findBestStopCombo(origin, destination, baseRoute, stopGroups) {
 
   for (const stop1 of firstStops) {
     for (const stop2 of restGroups[0]) {
-      const waypoints = `${stop1.location.lat},${stop1.location.lng}|${stop2.location.lat},${stop2.location.lng}`;
+      const [destLat, destLng] = destination.split(',').map(Number);
+      const isStop1AtDest = getDistanceMeters(stop1.location.lat, stop1.location.lng, destLat, destLng) <= 100;
+      const isStop2AtDest = getDistanceMeters(stop2.location.lat, stop2.location.lng, destLat, destLng) <= 100;
+
+      const waypoints = [];
+      if (!isStop1AtDest) waypoints.push(`${stop1.location.lat},${stop1.location.lng}`);
+      if (!isStop2AtDest) waypoints.push(`${stop2.location.lat},${stop2.location.lng}`);
 
       try {
         const response = await axios.get('https://maps.googleapis.com/maps/api/directions/json', {
           params: {
             origin,
             destination,
-            waypoints,
+            waypoints: waypoints.join('|'),
             key: API_KEY
           }
         });
@@ -108,14 +120,15 @@ async function findBestStopCombo(origin, destination, baseRoute, stopGroups) {
 
         const totalTime = data.routes[0].legs.reduce((sum, leg) => sum + leg.duration.value, 0);
         const detour = totalTime - baseRoute.duration;
+
         console.log(`🧪 Combo: ${stop1.name} + ${stop2.name} → Detour: ${Math.round(detour / 60)} min`);
 
         if (totalTime < bestTotalTime) {
+          const stop1Out = !isStop1AtDest ? { ...stop1, detourSeconds: null, isAtDestination: false } : null;
+          const stop2Out = !isStop2AtDest ? { ...stop2, detourSeconds: null, isAtDestination: false } : null;
+
           bestCombo = {
-            stops: [
-              { ...stop1, detourSeconds: null },
-              { ...stop2, detourSeconds: null }
-            ],
+            stops: [stop1Out, stop2Out].filter(Boolean),
             totalDetourSeconds: detour
           };
           bestTotalTime = totalTime;
@@ -134,6 +147,8 @@ module.exports = {
   findBestStop,
   findBestStopCombo
 };
+
+
 
 
 
