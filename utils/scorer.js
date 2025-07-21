@@ -1,10 +1,43 @@
 const axios = require('axios');
 const API_KEY = process.env.GOOGLE_MAPS_API_KEY;
 
+// Helper to calculate Haversine distance in meters
+function getDistanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371e3; // meters
+  const toRad = x => x * Math.PI / 180;
+
+  const φ1 = toRad(lat1);
+  const φ2 = toRad(lat2);
+  const Δφ = toRad(lat2 - lat1);
+  const Δλ = toRad(lon2 - lon1);
+
+  const a = Math.sin(Δφ/2)**2 +
+            Math.cos(φ1) * Math.cos(φ2) *
+            Math.sin(Δλ/2)**2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+  return R * c;
+}
+
 // Single-stop scoring (original logic)
 async function findBestStop(origin, destination, baseRoute, pois) {
   let best = null;
   let bestScore = Number.MAX_SAFE_INTEGER;
+
+  // Check if any POI is within 100 meters of destination
+  const [destLat, destLng] = destination.split(',').map(Number);
+  const thresholdMeters = 100;
+
+  for (const poi of pois) {
+    const dist = getDistanceMeters(poi.location.lat, poi.location.lng, destLat, destLng);
+    if (dist <= thresholdMeters) {
+      console.log(`🏁 POI "${poi.name}" is within ${Math.round(dist)}m of destination — selected as best stop.`);
+      return {
+        ...poi,
+        detourSeconds: 0
+      };
+    }
+  }
 
   for (const poi of pois) {
     const poiLocation = `${poi.location.lat},${poi.location.lng}`;
@@ -101,6 +134,7 @@ module.exports = {
   findBestStop,
   findBestStopCombo
 };
+
 
 
 
