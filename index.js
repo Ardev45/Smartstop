@@ -28,7 +28,6 @@ app.use((req, res, next) => {
   next();
 });
 
-
 app.use(express.static('public')); // Serve static files
 
 // ───────────── Test endpoint ─────────────
@@ -199,6 +198,7 @@ app.post('/smart-stop', async (req, res) => {
       for (const kwObj of keywords) {
         const keyword = kwObj.keyword || kwObj;
         const preference = kwObj.preference || 'end';
+        const minRating = kwObj.minRating !== undefined ? Number(kwObj.minRating) : null;
         let radius = 30000; // default 30km
         let useRankByDistance = false;
         let searchPoint = originCoords;
@@ -212,6 +212,16 @@ app.post('/smart-stop', async (req, res) => {
           searchPoint = destinationCoords; // Use the actual destination
         }
         let stops = await getStopsAlongRoute(searchPoint, destinationCoords, keyword, radius, useRankByDistance);
+        // Apply minRating filter if present
+        if (typeof minRating === 'number' && !isNaN(minRating)) {
+          stops.forEach(poi => {
+            if (typeof poi.rating === 'number' && poi.rating < minRating) {
+              console.log(`❌ Excluded: ${poi.name} — Rating ${poi.rating}`);
+            }
+          });
+          stops = stops.filter(poi => typeof poi.rating === 'number' && poi.rating >= minRating);
+          console.log(`[FILTER] minRating: ${minRating} → remaining: ${stops.length}`);
+        }
         if (!stops.length) {
           console.warn(`⚠️ No stops found for keyword "${keyword}" at preference "${preference}"`);
           continue;
@@ -277,35 +287,52 @@ app.post('/smart-stop', async (req, res) => {
 
       // Combo logic for EXACTLY 2 keywords
       if (keywords.length === 2) {
-        const [firstStops, secondStops] = await Promise.all([
+        const minRating0 = keywords[0].minRating !== undefined ? Number(keywords[0].minRating) : null;
+        const minRating1 = keywords[1].minRating !== undefined ? Number(keywords[1].minRating) : null;
+        const [firstStopsRaw, secondStopsRaw] = await Promise.all([
           getStopsAlongRoute(originCoords, destinationCoords, keywords[0].keyword || keywords[0]),
           getStopsAlongRoute(originCoords, destinationCoords, keywords[1].keyword || keywords[1])
         ]);
-
+        // Apply minRating filter if present
+        let firstStops = firstStopsRaw;
+        let secondStops = secondStopsRaw;
+        if (typeof minRating0 === 'number' && !isNaN(minRating0)) {
+          firstStops.forEach(poi => {
+            if (typeof poi.rating === 'number' && poi.rating < minRating0) {
+              console.log(`❌ Excluded: ${poi.name} — Rating ${poi.rating}`);
+            }
+          });
+          firstStops = firstStops.filter(poi => typeof poi.rating === 'number' && poi.rating >= minRating0);
+          console.log(`[FILTER] minRating: ${minRating0} → remaining: ${firstStops.length}`);
+        }
+        if (typeof minRating1 === 'number' && !isNaN(minRating1)) {
+          secondStops.forEach(poi => {
+            if (typeof poi.rating === 'number' && poi.rating < minRating1) {
+              console.log(`❌ Excluded: ${poi.name} — Rating ${poi.rating}`);
+            }
+          });
+          secondStops = secondStops.filter(poi => typeof poi.rating === 'number' && poi.rating >= minRating1);
+          console.log(`[FILTER] minRating: ${minRating1} → remaining: ${secondStops.length}`);
+        }
         if (!firstStops.length || !secondStops.length) {
           return res.status(404).json({ message: 'No stops found for one or both keywords' });
         }
-
         const combo = await findBestStopCombo(
           `${originCoords.lat},${originCoords.lng}`,
           `${destinationCoords.lat},${destinationCoords.lng}`,
           baseRoute,
           [firstStops, secondStops]
         );
-
         if (!combo) {
           return res.status(404).json({ message: 'No optimal stop combination found' });
         }
-
         const waypoints = combo.stops
           .filter(s => !s.isAtDestination)
           .map(s => `${s.location.lat},${s.location.lng}`)
           .join('|');
-
         const mapsLink = waypoints
           ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(waypoints)}`
           : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
-
         return res.json({
           stops: [
             { keyword: keywords[0].keyword || keywords[0], stop: combo.stops[0] },
@@ -320,7 +347,18 @@ app.post('/smart-stop', async (req, res) => {
       const results = [];
       for (const kwObj of keywords) {
         const keyword = kwObj.keyword || kwObj;
-        const stops = await getStopsAlongRoute(originCoords, destinationCoords, keyword);
+        const minRating = kwObj.minRating !== undefined ? Number(kwObj.minRating) : null;
+        let stops = await getStopsAlongRoute(originCoords, destinationCoords, keyword);
+        // Apply minRating filter if present
+        if (typeof minRating === 'number' && !isNaN(minRating)) {
+          stops.forEach(poi => {
+            if (typeof poi.rating === 'number' && poi.rating < minRating) {
+              console.log(`❌ Excluded: ${poi.name} — Rating ${poi.rating}`);
+            }
+          });
+          stops = stops.filter(poi => typeof poi.rating === 'number' && poi.rating >= minRating);
+          console.log(`[FILTER] minRating: ${minRating} → remaining: ${stops.length}`);
+        }
         if (!stops.length) {
           console.warn(`⚠️ No stops found for keyword "${keyword}"`);
           continue;
@@ -372,15 +410,3 @@ app.get('/test/google', async (_req, res) => {
 app.listen(3000, () => {
   console.log('✅ Server running on http://localhost:3000');
 });
-
-
-
-
-
-
-
-
-
-
-
-
