@@ -38,7 +38,7 @@ async function findBestStop(origin, destination, baseRoute, pois) {
         isAtDestination: true
       };
     }
-  }  
+  }
 
   for (const poi of pois) {
     const poiLocation = `${poi.location.lat},${poi.location.lng}`;
@@ -143,10 +143,41 @@ async function findBestStopCombo(origin, destination, baseRoute, stopGroups) {
   return bestCombo;
 }
 
+// New long-trip segment-based scoring logic
+async function findBestStopInSegment(origin, destination, baseRoute, pois, segment = 'middle') {
+  const [originLat, originLng] = origin.split(',').map(Number);
+  const [destLat, destLng] = destination.split(',').map(Number);
+
+  const totalDistance = getDistanceMeters(originLat, originLng, destLat, destLng);
+
+  let minDistance = 0;
+  let maxDistance = totalDistance;
+
+  if (segment === 'first') {
+    maxDistance = totalDistance / 3;
+  } else if (segment === 'middle') {
+    minDistance = totalDistance / 3;
+    maxDistance = 2 * totalDistance / 3;
+  } else if (segment === 'last') {
+    minDistance = 2 * totalDistance / 3;
+  }
+
+  const bestCandidates = pois.filter(poi => {
+    const distanceFromStart = getDistanceMeters(originLat, originLng, poi.location.lat, poi.location.lng);
+    return distanceFromStart >= minDistance && distanceFromStart <= maxDistance;
+  });
+
+  console.log(`🎯 ${bestCandidates.length} POIs match segment filter: ${segment}`);
+
+  return await findBestStop(origin, destination, baseRoute, bestCandidates);
+}
+
 module.exports = {
   findBestStop,
-  findBestStopCombo
+  findBestStopCombo,
+  findBestStopInSegment
 };
+
 
 
 

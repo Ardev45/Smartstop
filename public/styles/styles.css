@@ -1,0 +1,125 @@
+/* General Layout */
+body {
+    background-color: #1e1e1e;
+    color: #f0f0f0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+  
+  h1 {
+    color: #ffffff;
+    font-size: 2rem;
+    margin-bottom: 1.5rem;
+  }
+  
+  form {
+    background-color: #2a2a2a;
+    padding: 2rem;
+    border-radius: 10px;
+    box-shadow: 0 0 10px rgba(127, 168, 255, 0.2);
+    width: 100%;
+    max-width: 600px;
+  }
+  
+  label {
+    display: block;
+    margin-top: 1rem;
+    font-weight: bold;
+    color: #ffffff;
+  }
+  
+  input,
+  select {
+    width: 100%;
+    padding: 10px;
+    margin-top: 0.5rem;
+    background-color: #333;
+    color: #fff;
+    border: 1px solid #555;
+    border-radius: 5px;
+  }
+  
+  .add-btn {
+    background-color: #54C7F5;
+    border: none;
+    color: #fff;
+    font-size: 1.2rem;
+    padding: 6px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  
+  .add-btn:hover {
+    background-color: #54C7F5;
+  }
+  
+  button[type="submit"] {
+    margin-top: 1.5rem;
+    background-color: #54C7F5;
+    color: #fff;
+    border: none;
+    padding: 12px 20px;
+    font-size: 1rem;
+    border-radius: 6px;
+    cursor: pointer;
+    width: 100%;
+  }
+  
+  button[type="submit"]:hover {
+    background-color: #54C7F5;
+  }
+  
+  #result {
+    margin-top: 2rem;
+    padding: 1.5rem;
+    background-color: #2d2d2d;
+    border: 1px solid #444;
+    border-radius: 8px;
+    width: 100%;
+    max-width: 600px;
+  }
+  
+  .result-card {
+    background-color: #353535;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border: 1px solid #444;
+    border-radius: 6px;
+  }
+  
+  .result-card a {
+    color: #5fc8f2;
+    text-decoration: none;
+  }
+  
+  .result-card a:hover {
+    text-decoration: underline;
+  }
+  
+  .route-summary {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid #555;
+  }
+  
+  /* Responsive Adjustments */
+  @media (max-width: 600px) {
+    body {
+      padding: 1rem;
+    }
+  
+    form {
+      padding: 1.5rem;
+    }
+  
+    .stop-field {
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+  }
+  

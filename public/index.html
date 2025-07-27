@@ -2,52 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Smart Stop Assistant</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      padding: 40px;
-      max-width: 600px;
-      margin: auto;
-    }
-    h1 {
-      font-size: 28px;
-      margin-bottom: 20px;
-    }
-    label {
-      display: block;
-      margin-bottom: 12px;
-    }
-    input {
-      width: 100%;
-      padding: 8px;
-      margin-top: 4px;
-    }
-    .stop-field {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-    .stop-field input {
-      flex: 1;
-    }
-    .add-btn {
-      padding: 8px 12px;
-      font-size: 20px;
-      cursor: pointer;
-    }
-    button[type="submit"] {
-      margin-top: 15px;
-      padding: 10px 20px;
-      font-size: 16px;
-    }
-    #result {
-      margin-top: 30px;
-      padding: 20px;
-      border: 1px solid #ccc;
-    }
-  </style>
+  <link rel="stylesheet" href="styles/styles.css">
 </head>
 <body>
   <h1>Smart Stop Assistant</h1>
@@ -64,6 +21,11 @@
     <div id="stop-container">
       <div class="stop-field">
         <input type="text" name="keyword" class="stop-keyword" placeholder="e.g. mcdonalds, rompetrol, sushi" required />
+        <select class="stop-preference" style="display:none">
+          <option value="start">Beginning of trip</option>
+          <option value="middle">Middle of trip</option>
+          <option value="end">End of trip</option>
+        </select>
         <button type="button" class="add-btn" onclick="addStopField()">➕</button>
       </div>
     </div>
@@ -82,9 +44,45 @@
       wrapper.className = 'stop-field';
       wrapper.innerHTML = `
         <input type="text" name="keyword" class="stop-keyword" placeholder="e.g. mcdonalds, rompetrol, sushi" required />
+        <select class="stop-preference" style="display:none">
+          <option value="start">Beginning of trip</option>
+          <option value="middle">Middle of trip</option>
+          <option value="end">End of trip</option>
+        </select>
         <button type="button" class="add-btn" onclick="addStopField()">➕</button>
       `;
       container.appendChild(wrapper);
+
+      const origin = document.getElementById('origin').value.trim();
+      const destination = document.getElementById('destination').value.trim();
+      if (origin && destination) checkDistanceAndTogglePreferences(origin, destination);
+    }
+
+    let cachedOriginCoords = null;
+    let cachedDestinationCoords = null;
+
+    async function checkDistanceAndTogglePreferences(origin, destination) {
+      try {
+        const res = await fetch(`/validate-distance?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`);
+        const json = await res.json();
+
+        if (json.originCoords && json.destinationCoords) {
+          cachedOriginCoords = json.originCoords;
+          cachedDestinationCoords = json.destinationCoords;
+        } else {
+          cachedOriginCoords = null;
+          cachedDestinationCoords = null;
+        }
+
+        const showPrefs = json.useSystem2 === true;
+        document.querySelectorAll('.stop-preference').forEach(select => {
+          select.style.display = showPrefs ? 'inline-block' : 'none';
+        });
+      } catch (e) {
+        console.warn('Failed to validate distance');
+        cachedOriginCoords = null;
+        cachedDestinationCoords = null;
+      }
     }
 
     const form = document.getElementById('smartstop-form');
@@ -99,9 +97,27 @@
       const destination = clean(document.getElementById('destination').value);
 
       const keywordInputs = document.querySelectorAll('.stop-keyword');
-      const keywords = Array.from(keywordInputs).map(input => clean(input.value)).filter(val => val !== '');
+      const preferenceInputs = document.querySelectorAll('.stop-preference');
+
+      const keywords = Array.from(keywordInputs).map((input, idx) => {
+        return {
+          keyword: clean(input.value),
+          preference: preferenceInputs[idx].value // Ensure this is 'start', 'middle', or 'end'
+        };
+      }).filter(item => item.keyword !== '');
+
+      let useSystem2 = false;
+      try {
+        const res = await fetch(`/validate-distance?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`);
+        const json = await res.json();
+        useSystem2 = json.useSystem2 === true;
+      } catch (e) {}
 
       const data = { origin, destination, keywords };
+      if (cachedOriginCoords && cachedDestinationCoords) {
+        data.originCoords = cachedOriginCoords;
+        data.destinationCoords = cachedDestinationCoords;
+      }
 
       try {
         const res = await fetch('/smart-stop', {
@@ -116,33 +132,31 @@
 
         if (allAtDestination) {
           resultDiv.innerHTML = '<strong>Best stop is already at or near your destination. No detour needed!</strong>';
-          // Optionally, show a direct route link
-          resultDiv.innerHTML += `<br><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}" target="_blank">🧭 Open Direct Route in Google Maps</a>`;
+          resultDiv.innerHTML += `<br><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}" target="_blank">🗭 Open Direct Route in Google Maps</a>`;
           return;
         }
 
         if (!json.stops || json.stops.length === 0) {
           resultDiv.innerHTML = '<strong>No good stops found.</strong>';
-        } else {
+} else {
           let html = '<h3>Best Stops Found:</h3>';
 
           json.stops.forEach(({ keyword, stop }) => {
-  html += `
-    <div style="margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">
-      <strong>${keyword}:</strong> ${stop.name}<br>
-      Lat/Lng: ${stop.location.lat}, ${stop.location.lng}<br>
-      Extra Time: ${Math.round(stop.detourSeconds / 60)} min<br><br>
-      ${!stop.isAtDestination ? `
-        <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${stop.location.lat},${stop.location.lng}" target="_blank">
-          🧭 Open Route in Google Maps
-        </a><br>
-      ` : `
-        <em>Note: This stop is already at your destination.</em><br>
-      `}
-    </div>
+            html += `
+              <div class="result-card">
+                <strong>${keyword}:</strong> ${stop.name}<br>
+    Lat/Lng: ${stop.location.lat}, ${stop.location.lng}<br>
+    Extra Time: ${Math.round(stop.detourSeconds / 60)} min<br><br>
+                ${!stop.isAtDestination ? `
+                  <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${stop.location.lat},${stop.location.lng}" target="_blank">
+                    🗭 Open Route in Google Maps
+                  </a><br>
+                ` : `
+                  <em>Note: This stop is already at your destination.</em><br>
+                `}
+              </div>
   `;
-});
-
+          });
 
           const allWaypoints = json.stops
             .filter(({ stop }) => !stop.isAtDestination)
@@ -153,9 +167,9 @@
 
           html += `
             <hr>
-            <div style="margin-top: 20px;">
+            <div class="route-summary">
               <strong>Optimized Route with All Stops:</strong><br>
-              <a href="${fullRouteLink}" target="_blank">🧭 Open Full Route in Google Maps</a>
+              <a href="${fullRouteLink}" target="_blank">🗭 Open Full Route in Google Maps</a>
             </div>
           `;
 
@@ -172,9 +186,19 @@
       new google.maps.places.Autocomplete(document.getElementById('destination'), { types: ['geocode'] });
     }
 
-    window.initAutocomplete = initAutocomplete;
+    document.getElementById('origin').addEventListener('blur', () => {
+      const origin = document.getElementById('origin').value.trim();
+      const destination = document.getElementById('destination').value.trim();
+      if (origin && destination) checkDistanceAndTogglePreferences(origin, destination);
+    });
+    document.getElementById('destination').addEventListener('blur', () => {
+      const origin = document.getElementById('origin').value.trim();
+      const destination = document.getElementById('destination').value.trim();
+      if (origin && destination) checkDistanceAndTogglePreferences(origin, destination);
+    });
 
-    window.onload = function () {
+    window.initAutocomplete = initAutocomplete;
+    window.onload = () => {
       if (typeof google === 'object' && typeof google.maps === 'object') {
         initAutocomplete();
       }
@@ -188,6 +212,8 @@
   ></script>
 </body>
 </html>
+
+
 
 
 

@@ -29,19 +29,25 @@ async function getCoordinates(address) {
 }
 
 // Get nearby POIs (from a point, not a string address)
-async function getStopsAlongRoute(originCoords, destinationCoords, keyword) {
+async function getStopsAlongRoute(originCoords, destinationCoords, keyword, radius = 30000, useRankByDistance = false) {
   try {
     const { lat, lng } = originCoords;
 
-    console.log(`🔍 Searching for "${keyword}" near origin: ${lat},${lng}`);
+    console.log(`🔍 Searching for "${keyword}" near ${lat},${lng} (radius: ${radius}, rankby: ${useRankByDistance ? 'distance' : 'prominence'})`);
+
+    const params = {
+      query: keyword,
+      location: `${lat},${lng}`,
+      key: API_KEY
+    };
+    if (useRankByDistance) {
+      params.rankby = 'distance';
+    } else {
+      params.radius = Math.round(radius);
+    }
 
     const searchRes = await axios.get('https://maps.googleapis.com/maps/api/place/textsearch/json', {
-      params: {
-        query: keyword,
-        location: `${lat},${lng}`,
-        radius: 30000, // 30 km around origin
-        key: API_KEY
-      }
+      params
     });
 
     if (searchRes.data.status !== 'OK') {
