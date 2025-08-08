@@ -6,29 +6,125 @@ const { getRoute } = require('./services/directions');
 const { findBestStop, findBestStopCombo } = require('./utils/scorer');
 const { findBestStopInSegmentByPolyline } = require('./utils/scorer2');
 const polyline = require('@mapbox/polyline');
+const helmet = require('helmet');
+const cors = require('cors');
+const rateLimit = require('express-rate-limit');
+const hpp = require('hpp');
+const { isKeyAllowed, getRateLimitIdentity } = require('./auth/keys');
 
 dotenv.config();
 
 const app = express();
-app.use(express.json());
 
-// 🔒 MUST be before routes!
-app.use((req, res, next) => {
-  const token = req.headers['x-api-key'];
-  const deviceId = req.headers['x-device-id'];
+// Behind proxies (Elastic Beanstalk / Load Balancer)
+app.set('trust proxy', 1);
 
-  if (token !== process.env.SECRET_API_KEY) {
-    return res.status(401).send('Unauthorized: Invalid API key');
+// Security hardening
+app.disable('x-powered-by');
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      baseUri: ["'self'"],
+      frameAncestors: ["'self'"],
+      objectSrc: ["'none'"],
+      scriptSrc: [
+        "'self'",
+        'https://maps.googleapis.com',
+        'https://maps.gstatic.com'
+      ],
+      scriptSrcAttr: ["'none'"],
+      styleSrc: ["'self'", 'https:', "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:', 'https://maps.gstatic.com', 'https://maps.googleapis.com'],
+      connectSrc: ["'self'", 'https://maps.googleapis.com'],
+      fontSrc: ["'self'", 'https:', 'data:'],
+      upgradeInsecureRequests: []
+    }
   }
+}));
 
-  if (deviceId !== process.env.AUTHORIZED_DEVICE_ID) {
-    return res.status(401).send('Unauthorized: Invalid device');
-  }
+// Optional HTTPS enforcement
+if (process.env.ENFORCE_HTTPS === 'true') {
+  app.use((req, res, next) => {
+    if (req.secure || req.headers['x-forwarded-proto'] === 'https') return next();
+    const host = req.headers.host;
+    return res.redirect(301, `https://${host}${req.originalUrl}`);
+  });
+}
 
-  next();
+// Set axios sane defaults
+axios.defaults.timeout = Number(process.env.AXIOS_TIMEOUT_MS || 10000);
+
+// Body size limits
+app.use(express.json({ limit: '200kb' }));
+app.use(express.urlencoded({ extended: false, limit: '200kb' }));
+
+// Prevent HTTP Parameter Pollution
+app.use(hpp());
+
+// CORS
+const defaultAllowedOrigins = ['http://localhost:3000'];
+const envAllowed = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
+const allowedOrigins = envAllowed.length ? envAllowed : (process.env.NODE_ENV === 'development' ? ['*'] : defaultAllowedOrigins);
+
+app.use(cors({
+  origin: allowedOrigins.includes('*') ? true : function(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Not allowed by CORS'));
+  },
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Origin', 'X-Requested-With', 'Content-Type', 'Accept'],
+  maxAge: 86400
+}));
+
+// Rate limiting (global)
+const limiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: Number(process.env.RATE_LIMIT_MAX || 60),
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req, _res) => getRateLimitIdentity(req)
+});
+app.use(limiter);
+
+// Per-route stricter limiter for expensive endpoint
+const smartStopLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: Number(process.env.RATE_LIMIT_SMARTSTOP_MAX || 20),
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req, _res) => getRateLimitIdentity(req)
 });
 
-app.use(express.static('public')); // Serve static files
+// Reusable route-level API key middleware (device-aware)
+function requireApiKey(req, res, next) {
+  // If neither a global token nor allowed list is configured, allow traffic (dev)
+  const hasGate = Boolean(process.env.API_ACCESS_TOKEN) || Boolean(process.env.ALLOWED_API_KEYS || process.env.ALLOWED_API_KEYS_JSON || process.env.ALLOWED_KEYS_FILE);
+  if (!hasGate) return next();
+  if (req.method === 'OPTIONS') return next();
+  if (req.path === '/healthz') return next();
+  const providedKey = req.headers['x-api-key'];
+  const providedDeviceId = req.headers['x-device-id'];
+  if (isKeyAllowed(providedKey, providedDeviceId)) return next();
+  return res.status(401).json({ error: 'Unauthorized' });
+}
+
+// Block test endpoints unless enabled
+const enableTestEndpoints = process.env.ENABLE_TEST_ENDPOINTS === 'true';
+if (!enableTestEndpoints) {
+  app.use(['/test/geocode', '/test/google'], (_req, res) => res.status(404).send('Not found'));
+}
+
+// Serve static files (disabled by default in production)
+if (process.env.ENABLE_STATIC === 'true') {
+  app.use(express.static('public'));
+}
 
 // ───────────── Test endpoint ─────────────
 app.get('/test/geocode', async (req, res) => {
@@ -43,10 +139,15 @@ app.get('/test/geocode', async (req, res) => {
   }
 });
 
+
+
 // ───────────── Distance validation endpoint (for long route filters) ─────────────
-app.get('/validate-distance', async (req, res) => {
+app.get('/validate-distance', requireApiKey, async (req, res) => {
   const { origin, destination } = req.query;
-  if (!origin || !destination) return res.status(400).json({ error: 'Missing origin or destination' });
+  const isNonEmptyString = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 200;
+  if (!isNonEmptyString(origin) || !isNonEmptyString(destination)) {
+    return res.status(400).json({ error: 'Missing or invalid origin or destination' });
+  }
 
   try {
     const [originCoords, destinationCoords] = await Promise.all([
@@ -54,9 +155,15 @@ app.get('/validate-distance', async (req, res) => {
       getCoordinates(destination)
     ]);
     const distanceMeters = getDistanceBetweenCoords(originCoords, destinationCoords);
-    res.json({ distanceKm: distanceMeters / 1000, useSystem2: distanceMeters > 30000 });
+    res.json({ 
+      distanceKm: distanceMeters / 1000, 
+      useSystem2: distanceMeters > 30000,
+      originCoords: originCoords,
+      destinationCoords: destinationCoords
+    });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to validate distance', details: err.message });
+    const includeDetails = process.env.NODE_ENV !== 'production';
+    res.status(500).json({ error: 'Failed to validate distance', ...(includeDetails ? { details: err.message } : {}) });
   }
 });
 
@@ -176,11 +283,34 @@ function getRouteDistanceToPOI(routePoints, poi) {
 }
 
 // ───────────── Main Smart-Stop endpoint ─────────────
-app.post('/smart-stop', async (req, res) => {
+app.post('/smart-stop', requireApiKey, smartStopLimiter, async (req, res) => {
+  const contentType = req.headers['content-type'] || '';
+  if (!contentType.includes('application/json')) {
+    return res.status(415).json({ error: 'Unsupported Media Type. Use application/json.' });
+  }
+
   const { origin, destination, keywords, system } = req.body;
 
-  if (!origin || !destination || !Array.isArray(keywords) || keywords.length === 0) {
-    return res.status(400).json({ error: 'Missing origin, destination, or keywords' });
+  // Basic input validation / constraints
+  const isNonEmptyString = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 200;
+  if (!isNonEmptyString(origin) || !isNonEmptyString(destination)) {
+    return res.status(400).json({ error: 'Invalid origin or destination' });
+  }
+  if (!Array.isArray(keywords) || keywords.length === 0 || keywords.length > Number(process.env.MAX_KEYWORDS || 5)) {
+    return res.status(400).json({ error: 'Invalid keywords' });
+  }
+  // Validate keyword objects/strings
+  const normalizedKeywords = keywords.map(k => (typeof k === 'string' ? { keyword: k } : k));
+  for (const kw of normalizedKeywords) {
+    if (!isNonEmptyString(kw.keyword || '')) {
+      return res.status(400).json({ error: 'Invalid keyword value' });
+    }
+    if (kw.minRating !== undefined) {
+      const n = Number(kw.minRating);
+      if (Number.isNaN(n) || n < 0 || n > 5) {
+        return res.status(400).json({ error: 'minRating must be a number between 0 and 5' });
+      }
+    }
   }
 
   try {
@@ -195,7 +325,7 @@ app.post('/smart-stop', async (req, res) => {
 
     if (system === 2) {
       const results = [];
-      for (const kwObj of keywords) {
+      for (const kwObj of normalizedKeywords) {
         const keyword = kwObj.keyword || kwObj;
         const preference = kwObj.preference || 'end';
         const minRating = kwObj.minRating !== undefined ? Number(kwObj.minRating) : null;
@@ -286,12 +416,12 @@ app.post('/smart-stop', async (req, res) => {
       // ───────────── SYSTEM 1 LOGIC (short trips, ≤30km, origin-based) ─────────────
 
       // Combo logic for EXACTLY 2 keywords
-      if (keywords.length === 2) {
-        const minRating0 = keywords[0].minRating !== undefined ? Number(keywords[0].minRating) : null;
-        const minRating1 = keywords[1].minRating !== undefined ? Number(keywords[1].minRating) : null;
+      if (normalizedKeywords.length === 2) {
+        const minRating0 = normalizedKeywords[0].minRating !== undefined ? Number(normalizedKeywords[0].minRating) : null;
+        const minRating1 = normalizedKeywords[1].minRating !== undefined ? Number(normalizedKeywords[1].minRating) : null;
         const [firstStopsRaw, secondStopsRaw] = await Promise.all([
-          getStopsAlongRoute(originCoords, destinationCoords, keywords[0].keyword || keywords[0]),
-          getStopsAlongRoute(originCoords, destinationCoords, keywords[1].keyword || keywords[1])
+          getStopsAlongRoute(originCoords, destinationCoords, normalizedKeywords[0].keyword || normalizedKeywords[0]),
+          getStopsAlongRoute(originCoords, destinationCoords, normalizedKeywords[1].keyword || normalizedKeywords[1])
         ]);
         // Apply minRating filter if present
         let firstStops = firstStopsRaw;
@@ -335,8 +465,8 @@ app.post('/smart-stop', async (req, res) => {
           : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
         return res.json({
           stops: [
-            { keyword: keywords[0].keyword || keywords[0], stop: combo.stops[0] },
-            { keyword: keywords[1].keyword || keywords[1], stop: combo.stops[1] }
+            { keyword: normalizedKeywords[0].keyword || normalizedKeywords[0], stop: combo.stops[0] },
+            { keyword: normalizedKeywords[1].keyword || normalizedKeywords[1], stop: combo.stops[1] }
           ],
           totalDetourSeconds: combo.totalDetourSeconds,
           mapsLink
@@ -345,7 +475,7 @@ app.post('/smart-stop', async (req, res) => {
 
       // Fallback: single-keyword or >2-keyword logic
       const results = [];
-      for (const kwObj of keywords) {
+      for (const kwObj of normalizedKeywords) {
         const keyword = kwObj.keyword || kwObj;
         const minRating = kwObj.minRating !== undefined ? Number(kwObj.minRating) : null;
         let stops = await getStopsAlongRoute(originCoords, destinationCoords, keyword);
@@ -389,12 +519,13 @@ app.post('/smart-stop', async (req, res) => {
     }
   } catch (err) {
     console.error('Smart stop error:', err);
-    res.status(500).json({ error: 'Failed to process smart stop', details: err.message });
+    const includeDetails = process.env.NODE_ENV !== 'production';
+    res.status(500).json({ error: 'Failed to process smart stop', ...(includeDetails ? { details: err.message } : {}) });
   }
 });
 
 // ───────────── Simple API test endpoint ─────────────
-app.get('/test/google', async (_req, res) => {
+app.get('/test/google', requireApiKey, async (_req, res) => {
   try {
     const result = await axios.get('https://maps.googleapis.com/maps/api/geocode/json', {
       params: { address: 'Chisinau', key: process.env.GOOGLE_MAPS_API_KEY }
@@ -406,7 +537,13 @@ app.get('/test/google', async (_req, res) => {
   }
 });
 
+// Health check
+app.get('/healthz', (_req, res) => res.status(200).json({ status: 'ok' }));
+
 // ───────────── Start server ─────────────
-app.listen(3000, () => {
-  console.log('✅ Server running on http://localhost:3000');
+const PORT = process.env.PORT || 8080; // Prefer env PORT
+app.listen(PORT, () => {
+  console.log(`✅ Server running on http://localhost:${PORT}`);
+  console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`🔧 Port: ${PORT}`);
 });

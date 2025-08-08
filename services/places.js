@@ -1,8 +1,5 @@
-require('dotenv').config(); // ← Required to load .env in this module
 const axios = require('axios');
 const API_KEY = process.env.GOOGLE_MAPS_API_KEY;
-
-console.log("🚀 Loaded API KEY:", API_KEY);
 
 // Basic geocoding function
 async function getCoordinates(address) {
@@ -55,7 +52,8 @@ async function getStopsAlongRoute(originCoords, destinationCoords, keyword, radi
       return [];
     }
 
-    const places = searchRes.data.results.map(place => ({
+    const maxPlaces = Number(process.env.MAX_PLACES || 20);
+    const places = searchRes.data.results.slice(0, maxPlaces).map(place => ({
       name: place.name,
       location: {
         lat: place.geometry.location.lat,
