@@ -23,30 +23,34 @@ const enableHttps = process.env.ENFORCE_HTTPS === 'true';
 
 // Security hardening
 app.disable('x-powered-by');
-const cspDirectives = {
-  defaultSrc: ["'self'"],
-  baseUri: ["'self'"],
-  frameAncestors: ["'self'"],
-  objectSrc: ["'none'"],
-  scriptSrc: [
-    "'self'",
-    'https://maps.googleapis.com',
-    'https://maps.gstatic.com'
-  ],
-  scriptSrcAttr: ["'none'"],
-  styleSrc: ["'self'", 'https:', "'unsafe-inline'"],
-  imgSrc: ["'self'", 'data:', 'https://maps.gstatic.com', 'https://maps.googleapis.com'],
-  connectSrc: ["'self'", 'https://maps.googleapis.com'],
-  fontSrc: ["'self'", 'https:', 'data:']
-};
 if (enableHttps) {
-  cspDirectives.upgradeInsecureRequests = [];
+  const cspDirectives = {
+    defaultSrc: ["'self'"],
+    baseUri: ["'self'"],
+    frameAncestors: ["'self'"],
+    objectSrc: ["'none'"],
+    scriptSrc: ["'self'", 'https://maps.googleapis.com', 'https://maps.gstatic.com'],
+    scriptSrcAttr: ["'none'"],
+    styleSrc: ["'self'", 'https:', "'unsafe-inline'"],
+    imgSrc: ["'self'", 'data:', 'https://maps.gstatic.com', 'https://maps.googleapis.com'],
+    connectSrc: ["'self'", 'https://maps.googleapis.com'],
+    fontSrc: ["'self'", 'https:', 'data:'],
+    upgradeInsecureRequests: []
+  };
+  app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    // HSTS only on HTTPS envs
+    hsts: undefined,
+    contentSecurityPolicy: { directives: cspDirectives }
+  }));
+} else {
+  // No HSTS and no CSP in HTTP-only mode to avoid upgrades blocking assets
+  app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    hsts: false,
+    contentSecurityPolicy: false
+  }));
 }
-app.use(helmet({
-  crossOriginResourcePolicy: { policy: 'cross-origin' },
-  hsts: enableHttps ? undefined : false,
-  contentSecurityPolicy: { directives: cspDirectives }
-}));
 
 // Optional HTTPS enforcement
 if (process.env.ENFORCE_HTTPS === 'true') {
