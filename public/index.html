@@ -48,6 +48,37 @@
   <div id="result"></div>
 
   <script>
+    // ===== Secured API helpers =====
+    function getOrCreateDeviceId() {
+      try {
+        let id = localStorage.getItem('deviceId');
+        if (!id) {
+          if (crypto && crypto.randomUUID) {
+            id = crypto.randomUUID();
+          } else {
+            id = 'dev-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+          }
+          localStorage.setItem('deviceId', id);
+        }
+        return id;
+      } catch (_) {
+        return 'dev-fallback';
+      }
+    }
+    function getApiKey() {
+      let k = localStorage.getItem('apiKey') || '';
+      if (!k) {
+        k = prompt('Enter API access key') || '';
+        if (k) localStorage.setItem('apiKey', k);
+      }
+      return k;
+    }
+    function authHeaders() {
+      const key = getApiKey();
+      const dev = getOrCreateDeviceId();
+      return key ? { 'x-api-key': key, 'x-device-id': dev } : { 'x-device-id': dev };
+    }
+
     let cachedOriginCoords = null;
     let cachedDestinationCoords = null;
     let useSystem2 = false;
@@ -93,20 +124,10 @@
     function removeStopField(button) {
       const container = document.getElementById('stop-container');
       const stopFields = container.querySelectorAll('.stop-field');
-      
-      // Don't remove if there's only one stop field left
-      if (stopFields.length <= 1) {
-        return;
-      }
-      
-      // Remove the stop field that contains this button
+      if (stopFields.length <= 1) return;
       const stopField = button.closest('.stop-field');
       stopField.remove();
-      
-      // Remove all existing add buttons first
       container.querySelectorAll('.add-btn').forEach(btn => btn.remove());
-      
-      // Add the add button back to the last remaining stop field
       const remainingFields = container.querySelectorAll('.stop-field');
       if (remainingFields.length > 0) {
         const lastField = remainingFields[remainingFields.length - 1];
@@ -115,11 +136,8 @@
         addBtn.className = 'add-btn';
         addBtn.onclick = addStopField;
         addBtn.textContent = '➕';
-        
-        // Insert into the input container
         const inputContainer = lastField.querySelector('.input-container');
         if (inputContainer) {
-          // Insert before the remove button if it exists, otherwise append
           const removeBtn = inputContainer.querySelector('.remove-btn');
           if (removeBtn) {
             inputContainer.insertBefore(addBtn, removeBtn);
@@ -133,16 +151,14 @@
     }
 
     async function checkDistanceAndTogglePreferences(origin, destination) {
-      // Prevent multiple simultaneous validations
       if (validationInProgress) return;
       validationInProgress = true;
-      
       try {
-        console.log('🔍 Validating distance for:', origin, '→', destination);
-        const res = await fetch(`/validate-distance?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`);
+        const res = await fetch(`/validate-distance?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`, {
+          headers: authHeaders()
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
-        console.log('📊 Validation response:', json);
-
         if (json.originCoords && json.destinationCoords) {
           cachedOriginCoords = json.originCoords;
           cachedDestinationCoords = json.destinationCoords;
@@ -150,24 +166,15 @@
           cachedOriginCoords = null;
           cachedDestinationCoords = null;
         }
-
         useSystem2 = json.useSystem2 === true;
-        console.log('🎯 System 2 enabled:', useSystem2, '(distance > 30km)');
-        
-        // Show/hide segment selectors based on System 2 (ONLY for trips > 30km)
         document.querySelectorAll('.stop-preference').forEach(select => {
           select.style.display = useSystem2 ? 'inline-block' : 'none';
         });
-        console.log('👁️ Segment selectors visibility updated');
-
-        
       } catch (e) {
         console.warn('❌ Failed to validate distance:', e);
         cachedOriginCoords = null;
         cachedDestinationCoords = null;
         useSystem2 = false;
-        
-        // Hide preferences on error (rating filters stay visible)
         document.querySelectorAll('.stop-preference').forEach(select => {
           select.style.display = 'none';
         });
@@ -176,12 +183,10 @@
       }
     }
 
-    // Rating filter toggle functionality
     function toggleRatingFilter(button) {
       const ratingFilter = button.parentElement;
       const minRatingSelect = ratingFilter.querySelector('.min-rating');
       const isVisible = minRatingSelect.style.display !== 'none';
-      
       minRatingSelect.style.display = isVisible ? 'none' : 'inline-block';
       button.textContent = isVisible ? 'Filter by rating' : 'Hide rating filter';
     }
@@ -197,7 +202,6 @@
       const origin = clean(document.getElementById('origin').value);
       const destination = clean(document.getElementById('destination').value);
 
-      // Ensure we have the latest validation state
       if (origin && destination) {
         await checkDistanceAndTogglePreferences(origin, destination);
       }
@@ -206,33 +210,19 @@
       const preferenceInputs = document.querySelectorAll('.stop-preference');
 
       const keywords = Array.from(keywordInputs).map((input, idx) => {
-        const keywordObj = {
-          keyword: clean(input.value)
-        };
-        
-        // Add preference only for System 2
+        const keywordObj = { keyword: clean(input.value) };
         if (useSystem2 && preferenceInputs[idx]) {
           keywordObj.preference = preferenceInputs[idx].value;
         }
-        
-        // Add minRating if filter is enabled for this specific stop
         const stopField = input.closest('.stop-field');
         const minRatingSelect = stopField.querySelector('.min-rating');
         if (minRatingSelect && minRatingSelect.style.display !== 'none' && minRatingSelect.value) {
           keywordObj.minRating = parseInt(minRatingSelect.value);
         }
-        
         return keywordObj;
       }).filter(item => item.keyword !== '');
 
-      const data = { 
-        origin, 
-        destination, 
-        keywords,
-        system: useSystem2 ? 2 : 1
-      };
-      
-      // Include cached coordinates if available
+      const data = { origin, destination, keywords, system: useSystem2 ? 2 : 1 };
       if (cachedOriginCoords && cachedDestinationCoords) {
         data.originCoords = cachedOriginCoords;
         data.destinationCoords = cachedDestinationCoords;
@@ -241,14 +231,16 @@
       try {
         const res = await fetch('/smart-stop', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...authHeaders() },
           body: JSON.stringify(data)
         });
-
+        if (!res.ok) {
+          const t = await res.text().catch(() => '');
+          throw new Error(t || `HTTP ${res.status}`);
+        }
         const json = await res.json();
 
         const allAtDestination = json.stops.length > 0 && json.stops.every(({ stop }) => stop.isAtDestination);
-
         if (allAtDestination) {
           resultDiv.innerHTML = '<strong>Best stop is already at or near your destination. No detour needed!</strong>';
           resultDiv.innerHTML += `<br><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}" target="_blank">🗭 Open Direct Route in Google Maps</a>`;
@@ -259,7 +251,6 @@
           resultDiv.innerHTML = '<strong>No good stops found.</strong>';
         } else {
           let html = '<h3>Best Stops Found:</h3>';
-
           json.stops.forEach(({ keyword, stop }) => {
             html += `
               <div class="result-card">
@@ -283,7 +274,6 @@
             .join('|');
 
           const fullRouteLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${encodeURIComponent(allWaypoints)}`;
-
           html += `
             <hr>
             <div class="route-summary">
@@ -291,21 +281,20 @@
               <a href="${fullRouteLink}" target="_blank">🗭 Open Full Route in Google Maps</a>
             </div>
           `;
-
           resultDiv.innerHTML = html;
         }
       } catch (err) {
         console.error(err);
-        resultDiv.innerHTML = '<strong>Error occurred. Check console.</strong>';
+        resultDiv.innerHTML = '<strong>Error occurred. Check API key or try again.</strong>';
       }
     });
 
     function initAutocomplete() {
+      if (typeof google !== 'object' || typeof google.maps !== 'object') return;
       new google.maps.places.Autocomplete(document.getElementById('origin'), { types: ['geocode'] });
       new google.maps.places.Autocomplete(document.getElementById('destination'), { types: ['geocode'] });
     }
 
-    // Add blur event listeners for origin and destination
     document.getElementById('origin').addEventListener('blur', () => {
       const origin = document.getElementById('origin').value.trim();
       const destination = document.getElementById('destination').value.trim();
@@ -313,7 +302,6 @@
         checkDistanceAndTogglePreferences(origin, destination);
       }
     });
-    
     document.getElementById('destination').addEventListener('blur', () => {
       const origin = document.getElementById('origin').value.trim();
       const destination = document.getElementById('destination').value.trim();
@@ -324,13 +312,13 @@
 
     window.initAutocomplete = initAutocomplete;
     window.onload = () => {
-      if (typeof google === 'object' && typeof google.maps === 'object') {
-        initAutocomplete();
-      }
+      // Touch auth once to ensure headers exist
+      authHeaders();
+      initAutocomplete();
     };
   </script>
 
-  <!-- IMPORTANT: Use a browser key restricted by HTTP referrer. Do NOT commit real keys. -->
+  <!-- IMPORTANT: Use a browser key restricted by HTTP referrer. Replace below. -->
   <script
     src="https://maps.googleapis.com/maps/api/js?key=REPLACE_WITH_BROWSER_KEY&libraries=places&callback=initAutocomplete"
     async
