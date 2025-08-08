@@ -21,36 +21,13 @@ app.set('trust proxy', 1);
 
 const enableHttps = process.env.ENFORCE_HTTPS === 'true';
 
-// Security hardening
+// Security hardening (CSP disabled; keep basic headers only)
 app.disable('x-powered-by');
-if (enableHttps) {
-  const cspDirectives = {
-    defaultSrc: ["'self'"],
-    baseUri: ["'self'"],
-    frameAncestors: ["'self'"],
-    objectSrc: ["'none'"],
-    scriptSrc: ["'self'", "'unsafe-inline'", 'https://maps.googleapis.com', 'https://maps.gstatic.com'],
-    scriptSrcAttr: ["'none'"],
-    styleSrc: ["'self'", 'https:', "'unsafe-inline'"],
-    imgSrc: ["'self'", 'data:', 'https://maps.gstatic.com', 'https://maps.googleapis.com'],
-    connectSrc: ["'self'", 'https://maps.googleapis.com'],
-    fontSrc: ["'self'", 'https:', 'data:'],
-    upgradeInsecureRequests: []
-  };
-  app.use(helmet({
-    crossOriginResourcePolicy: { policy: 'cross-origin' },
-    // HSTS only on HTTPS envs
-    hsts: undefined,
-    contentSecurityPolicy: { directives: cspDirectives }
-  }));
-} else {
-  // No HSTS and no CSP in HTTP-only mode to avoid upgrades blocking assets
-  app.use(helmet({
-    crossOriginResourcePolicy: { policy: 'cross-origin' },
-    hsts: false,
-    contentSecurityPolicy: false
-  }));
-}
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  hsts: enableHttps ? undefined : false,
+  contentSecurityPolicy: false
+}));
 
 // Optional HTTPS enforcement
 if (process.env.ENFORCE_HTTPS === 'true') {
@@ -71,25 +48,8 @@ app.use(express.urlencoded({ extended: false, limit: '200kb' }));
 // Prevent HTTP Parameter Pollution
 app.use(hpp());
 
-// CORS
-const defaultAllowedOrigins = ['http://localhost:3000'];
-const envAllowed = (process.env.CORS_ORIGINS || '')
-  .split(',')
-  .map(s => s.trim())
-  .filter(Boolean);
-const allowedOrigins = envAllowed.length ? envAllowed : (process.env.NODE_ENV === 'development' ? ['*'] : defaultAllowedOrigins);
-
-app.use(cors({
-  origin: allowedOrigins.includes('*') ? true : function(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-    return callback(new Error('Not allowed by CORS'));
-  },
-  methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Origin', 'X-Requested-With', 'Content-Type', 'Accept'],
-  maxAge: 86400
-}));
+// CORS: allow all origins (device restriction handled by API key middleware)
+app.use(cors({ origin: true, methods: ['GET','POST','OPTIONS'], allowedHeaders: ['Origin','X-Requested-With','Content-Type','Accept','x-api-key','x-device-id'], maxAge: 86400 }));
 
 // Rate limiting (global)
 const limiter = rateLimit({
@@ -112,7 +72,6 @@ const smartStopLimiter = rateLimit({
 
 // Reusable route-level API key middleware (device-aware)
 function requireApiKey(req, res, next) {
-  // If neither a global token nor allowed list is configured, allow traffic (dev)
   const hasGate = Boolean(process.env.API_ACCESS_TOKEN) || Boolean(process.env.ALLOWED_API_KEYS || process.env.ALLOWED_API_KEYS_JSON || process.env.ALLOWED_KEYS_FILE);
   if (!hasGate) return next();
   if (req.method === 'OPTIONS') return next();
@@ -129,7 +88,7 @@ if (!enableTestEndpoints) {
   app.use(['/test/geocode', '/test/google'], (_req, res) => res.status(404).send('Not found'));
 }
 
-// Serve static files (disabled by default in production)
+// Serve static files when enabled
 if (process.env.ENABLE_STATIC === 'true') {
   app.use(express.static('public'));
 }
