@@ -402,6 +402,41 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
 
         if (!combo) {
           console.warn(`⚠️ No optimal stop(s) found for segment "${segmentName}"`);
+          // Fallback: choose best per keyword independently, then order by along-route distance
+          const routePoints = polyline.decode(baseRoute.polyline);
+          const fallbackStops = [];
+          for (let idxInGroup = 0; idxInGroup < group.length; idxInGroup++) {
+            const kw = group[idxInGroup];
+            const stops = perKeywordPois[idxInGroup] || [];
+            if (!stops.length) continue;
+            const bestInd = await findBestStop(
+              `${originCoords.lat},${originCoords.lng}`,
+              `${destinationCoords.lat},${destinationCoords.lng}`,
+              baseRoute,
+              stops
+            );
+            if (bestInd) {
+              const arDist = getRouteDistanceToPOI(routePoints, bestInd);
+              fallbackStops.push({ idxInGroup, bestInd, arDist });
+            }
+          }
+          if (fallbackStops.length === 0) continue;
+
+          // Map back to original indices
+          fallbackStops.forEach(({ idxInGroup, bestInd }) => {
+            const { __origIndex, keyword } = group[idxInGroup];
+            resultsByOrigIndex.set(__origIndex, { keyword, stop: bestInd });
+          });
+
+          // Order by along-route distance and append waypoints
+          fallbackStops
+            .sort((a, b) => a.arDist - b.arDist)
+            .forEach(({ bestInd }) => {
+              if (!bestInd.isAtDestination) {
+                orderedWaypoints.push(`${bestInd.location.lat},${bestInd.location.lng}`);
+              }
+            });
+
           continue;
         }
 
