@@ -32,20 +32,29 @@ async function getStopsAlongRoute(originCoords, destinationCoords, keyword, radi
 
     console.log(`🔍 Searching for "${keyword}" near ${lat},${lng} (radius: ${radius}, rankby: ${useRankByDistance ? 'distance' : 'prominence'})`);
 
-    const params = {
-      query: keyword,
-      location: `${lat},${lng}`,
-      key: API_KEY
-    };
+    let url = 'https://maps.googleapis.com/maps/api/place/textsearch/json';
+    let params;
+
     if (useRankByDistance) {
-      params.rankby = 'distance';
+      // Use Nearby Search with rankby=distance for proximity ordering
+      url = 'https://maps.googleapis.com/maps/api/place/nearbysearch/json';
+      params = {
+        keyword,
+        location: `${lat},${lng}`,
+        rankby: 'distance',
+        key: API_KEY
+      };
     } else {
-      params.radius = Math.round(radius);
+      // Use Text Search with radius when ranking by prominence
+      params = {
+        query: keyword,
+        location: `${lat},${lng}`,
+        radius: Math.round(radius),
+        key: API_KEY
+      };
     }
 
-    const searchRes = await axios.get('https://maps.googleapis.com/maps/api/place/textsearch/json', {
-      params
-    });
+    const searchRes = await axios.get(url, { params });
 
     if (searchRes.data.status !== 'OK') {
       console.warn(`⚠️ Places search failed: ${searchRes.data.status}`);

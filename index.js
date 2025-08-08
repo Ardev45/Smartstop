@@ -4,7 +4,7 @@ const axios = require('axios');
 const { getCoordinates, getStopsAlongRoute } = require('./services/places');
 const { getRoute } = require('./services/directions');
 const { findBestStop, findBestStopCombo } = require('./utils/scorer');
-const { findBestStopInSegmentByPolyline } = require('./utils/scorer2');
+const { findBestStopInSegmentByPolyline, findBestStopsComboInSegment } = require('./utils/scorer2');
 const polyline = require('@mapbox/polyline');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -170,15 +170,16 @@ function getPointByFractionOfDistance(polylineStr, fraction) {
   const targetDist = totalDist * fraction;
   let cumDist = 0;
   for (let i = 1; i < points.length; i++) {
+    const prevCumDist = cumDist;
     cumDist += dists[i - 1];
     if (cumDist >= targetDist) {
-      const [lat, lng] = points[i];
-      return { lat, lng };
+      const segmentDist = dists[i - 1];
+      const fracInSegment = (targetDist - prevCumDist) / segmentDist;
+      const point = interpolatePoint(points[i - 1], points[i], fracInSegment);
+      return { point, totalDist }; // <--- return both
     }
   }
-  // Fallback: last point
-  const [lat, lng] = points[points.length - 1];
-  return { lat, lng };
+  return { point: points[points.length - 1], totalDist };
 }
 
 function interpolatePoint(p1, p2, frac) {
@@ -245,6 +246,51 @@ function getRouteDistanceToPOI(routePoints, poi) {
   return cumDist;
 }
 
+// Helpers: segment sampling and POI de-duplication for System 2
+function getSegmentFractionBounds(segment) {
+  if (segment === 'start') return { minF: 0, maxF: 1/3 };
+  if (segment === 'middle') return { minF: 1/3, maxF: 2/3 };
+  if (segment === 'end') return { minF: 2/3, maxF: 1 };
+  throw new Error('Invalid segment');
+}
+
+function getSampleFractionsInRange(minF, maxF, count) {
+  if (count <= 1) return [Math.min(Math.max((minF + maxF) / 2, 0), 1)];
+  const fracs = [];
+  for (let i = 0; i < count; i++) {
+    const t = i / (count - 1);
+    const f = minF + t * (maxF - minF);
+    fracs.push(Math.min(Math.max(f, 0), 1));
+  }
+  return fracs;
+}
+
+function getPointsForSegment(overviewPolyline, segment, count) {
+  const { minF, maxF } = getSegmentFractionBounds(segment);
+  const fractions = getSampleFractionsInRange(minF, maxF, count);
+  return fractions.map(frac => getInterpolatedPointByFraction(overviewPolyline, frac).point);
+}
+
+function dedupePoisByPlaceIdAndCoords(pois) {
+  const seenIds = new Set();
+  const seenCoords = new Set();
+  const out = [];
+  for (const p of pois) {
+    const id = p.place_id && String(p.place_id);
+    const coordKey = `${p.location.lat.toFixed(6)},${p.location.lng.toFixed(6)}`;
+    if (id) {
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
+      out.push(p);
+    } else {
+      if (seenCoords.has(coordKey)) continue;
+      seenCoords.add(coordKey);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
 // ───────────── Main Smart-Stop endpoint ─────────────
 app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
   const contentType = req.headers['content-type'] || '';
@@ -287,93 +333,111 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
     console.log('🛣️ Base route duration:', baseRoute.duration);
 
     if (system === 2) {
-      const results = [];
-      for (const kwObj of normalizedKeywords) {
-        const keyword = kwObj.keyword || kwObj;
-        const preference = kwObj.preference || 'end';
-        const minRating = kwObj.minRating !== undefined ? Number(kwObj.minRating) : null;
-        let radius = 30000; // default 30km
-        let useRankByDistance = false;
-        let searchPoint = originCoords;
-        if (preference === 'start') {
-          searchPoint = originCoords;
-        } else if (preference === 'middle') {
-          // Use the midpoint along the route
-          const { point } = getInterpolatedPointByFraction(baseRoute.polyline, 1/2);
-          searchPoint = point;
-        } else if (preference === 'end') {
-          searchPoint = destinationCoords; // Use the actual destination
+      // ───────────── SYSTEM 2 LOGIC (long trips, segment-aware with combo optimization) ─────────────
+      const segPref = kwObj => (kwObj.preference || 'end');
+
+      // Build per-segment groups with original indices
+      const segments = { start: [], middle: [], end: [] };
+      normalizedKeywords.forEach((kw, idx) => {
+        const segment = segPref(kw);
+        if (!segments[segment]) segments[segment] = [];
+        segments[segment].push({ ...kw, __origIndex: idx });
+      });
+
+      const resultsByOrigIndex = new Map();
+      const orderedWaypoints = [];
+
+      // Helper to apply rating filter
+      function filterByMinRating(pois, minRating) {
+        if (typeof minRating !== 'number' || isNaN(minRating)) return pois;
+        const filtered = pois.filter(poi => typeof poi.rating === 'number' && poi.rating >= minRating);
+        console.log(`[FILTER] minRating: ${minRating} → remaining: ${filtered.length}`);
+        return filtered;
+      }
+
+      // For each segment, fetch candidates per keyword then compute best combo and ordered waypoints
+      for (const segmentName of ['start','middle','end']) {
+        const group = segments[segmentName];
+        if (!group || group.length === 0) continue;
+
+        // Sample multiple points across the segment to broaden candidates
+        const sampleCount = Number(process.env.SEGMENT_SAMPLE_POINTS || 5);
+        const samplePoints = getPointsForSegment(baseRoute.polyline, segmentName, sampleCount);
+
+        // Fetch candidate lists per keyword in this segment across sampled points and merge
+        const perKeywordPois = [];
+        for (const kw of group) {
+          const keyword = kw.keyword;
+          const minRating = kw.minRating !== undefined ? Number(kw.minRating) : null;
+          const allStops = [];
+          for (const sp of samplePoints) {
+            const radius = Number(process.env.SEGMENT_SEARCH_RADIUS_M || 30000);
+            const useRankByDistance = true;
+            const stops = await getStopsAlongRoute(sp, destinationCoords, keyword, radius, useRankByDistance);
+            allStops.push(...stops);
+          }
+          let mergedStops = dedupePoisByPlaceIdAndCoords(allStops);
+          if (typeof minRating === 'number' && !isNaN(minRating)) {
+            mergedStops = filterByMinRating(mergedStops, minRating);
+          }
+          if (segmentName === 'end') {
+            // Strictly filter to POIs within 2km of the destination
+            const maxDistToDest = Number(process.env.END_SEGMENT_MAX_DEST_DIST_M || 2000);
+            mergedStops = mergedStops.filter(poi => getDistanceBetweenCoords(destinationCoords, poi.location) <= maxDistToDest);
+            console.log(`[END FINAL FILTER] remaining: ${mergedStops.length}`);
+          }
+          perKeywordPois.push(mergedStops);
         }
-        let stops = await getStopsAlongRoute(searchPoint, destinationCoords, keyword, radius, useRankByDistance);
-        // Apply minRating filter if present
-        if (typeof minRating === 'number' && !isNaN(minRating)) {
-          stops.forEach(poi => {
-            if (typeof poi.rating === 'number' && poi.rating < minRating) {
-              console.log(`❌ Excluded: ${poi.name} — Rating ${poi.rating}`);
-            }
-          });
-          stops = stops.filter(poi => typeof poi.rating === 'number' && poi.rating >= minRating);
-          console.log(`[FILTER] minRating: ${minRating} → remaining: ${stops.length}`);
-        }
-        if (!stops.length) {
-          console.warn(`⚠️ No stops found for keyword "${keyword}" at preference "${preference}"`);
+
+        // Compute optimal combo and intra-segment order
+        const combo = await findBestStopsComboInSegment(
+          `${originCoords.lat},${originCoords.lng}`,
+          `${destinationCoords.lat},${destinationCoords.lng}`,
+          baseRoute,
+          perKeywordPois,
+          segmentName,
+          baseRoute.polyline,
+          { maxCandidatesPerKeyword: Number(process.env.MAX_CANDIDATES_PER_KEYWORD || 6) }
+        );
+
+        if (!combo) {
+          console.warn(`⚠️ No optimal stop(s) found for segment "${segmentName}"`);
           continue;
         }
-        let best;
-        if (preference === 'end') {
-          // Strictly filter to POIs within 2km of the destination
-          const maxDistToDest = 2000; // meters
-          stops = stops.filter(poi => {
-            const distToDest = getDistanceBetweenCoords(destinationCoords, poi.location);
-            const included = distToDest <= maxDistToDest;
-            console.log(`[END FINAL FILTER] POI ${poi.name} at ${(distToDest/1000).toFixed(2)}km from destination - ${included ? 'INCLUDED' : 'EXCLUDED'}`);
-            return included;
-          });
-          if (!stops.length) {
-            console.warn(`⚠️ No stops found within 2km of destination for keyword "${keyword}"`);
-            continue;
+
+        // Map back to original keyword indices
+        combo.selectedByKeywordIndex.forEach((stop, idxInGroup) => {
+          const { __origIndex, keyword } = group[idxInGroup];
+          resultsByOrigIndex.set(__origIndex, { keyword, stop });
+        });
+
+        // Build ordered waypoints for this segment
+        combo.ordered.forEach(({ keywordIndex }) => {
+          const chosenStop = combo.selectedByKeywordIndex[keywordIndex];
+          if (!chosenStop.isAtDestination) {
+            orderedWaypoints.push(`${chosenStop.location.lat},${chosenStop.location.lng}`);
           }
-          best = await findBestStop(
-            `${originCoords.lat},${originCoords.lng}`,
-            `${destinationCoords.lat},${destinationCoords.lng}`,
-            baseRoute,
-            stops
-          );
-        } else if (preference === 'middle') {
-          best = await findBestStopInSegmentByPolyline(
-            `${originCoords.lat},${originCoords.lng}`,
-            `${destinationCoords.lat},${destinationCoords.lng}`,
-            baseRoute,
-            stops,
-            preference,
-            baseRoute.polyline
-          );
-        } else if (preference === 'start') {
-          // No filtering, just use all POIs from the API
-          console.log(`[START] POIs found:`, stops.map(poi => `${poi.name} (${poi.location.lat},${poi.location.lng})`).join('; '));
-          best = await findBestStop(
-            `${originCoords.lat},${originCoords.lng}`,
-            `${destinationCoords.lat},${destinationCoords.lng}`,
-            baseRoute,
-            stops
-          );
-        }
-        if (best) {
-          results.push({ keyword, stop: best });
-        } else {
-          console.warn(`⚠️ No optimal stop found for "${keyword}" in segment "${preference}"`);
-        }
+        });
       }
+
+      // Assemble final results in the original keywords order
+      const results = [];
+      normalizedKeywords.forEach((kw, idx) => {
+        const entry = resultsByOrigIndex.get(idx);
+        if (entry && entry.stop) {
+          results.push({ keyword: entry.keyword, stop: entry.stop });
+        }
+      });
+
       if (results.length === 0) {
         return res.status(404).json({ message: 'No optimal stops found for any keyword' });
       }
-      const waypoints = results
-        .filter(r => !r.stop.isAtDestination)
-        .map(r => `${r.stop.location.lat},${r.stop.location.lng}`)
-        .join('|');
+
+      const waypoints = orderedWaypoints.join('|');
       const mapsLink = waypoints
         ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(waypoints)}`
         : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
+
       return res.json({ stops: results, mapsLink });
     } else {
       // ───────────── SYSTEM 1 LOGIC (short trips, ≤30km, origin-based) ─────────────

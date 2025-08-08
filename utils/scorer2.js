@@ -17,50 +17,246 @@ function getDistanceMeters(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 
-async function findBestStopInSegmentByPolyline(origin, destination, baseRoute, pois, segment, overviewPolyline) {
-    const decodedPoints = polyline.decode(overviewPolyline); // Array of [lat, lng]
-    const segmentLength = Math.floor(decodedPoints.length / 3);
-  
-    let rangeStart, rangeEnd;
-    switch (segment) {
-      case 'start':
-        rangeStart = 0;
-        rangeEnd = segmentLength;
-        break;
-      case 'middle':
-        rangeStart = segmentLength;
-        rangeEnd = segmentLength * 2;
-        break;
-      case 'end':
-        rangeStart = segmentLength * 2;
-        rangeEnd = decodedPoints.length;
-        break;
-      default:
-        throw new Error("Invalid segment. Must be 'start', 'middle', or 'end'");
-    }
-  
-    const segmentPoints = decodedPoints.slice(rangeStart, rangeEnd);
-  
-    // Score stops only near the chosen segment
-    const maxDistanceFromSegment = 1000; // meters
-    const segmentStops = pois.filter(poi => {
-      return segmentPoints.some(([segLat, segLng]) => {
-        const dist = getDistanceMeters(poi.location.lat, poi.location.lng, segLat, segLng);
-        return dist <= maxDistanceFromSegment;
-      });
-    });
-  
-    if (segmentStops.length === 0) {
-      console.warn(`⚠️ No stops found within ${segment} segment`);
-      return null;
-    }
-  
-    // Reuse original scoring logic on filtered POIs
-    const best = await findBestStop(origin, destination, baseRoute, segmentStops);
-    return best;
+// Route-aware helpers
+function decodePolyline(overviewPolyline) {
+  return polyline.decode(overviewPolyline).map(([lat, lng]) => ({ lat, lng }));
+}
+
+function accumulatePolylineDistances(points) {
+  const cum = [0];
+  for (let i = 1; i < points.length; i++) {
+    cum[i] = cum[i - 1] + getDistanceMeters(
+      points[i-1].lat, points[i-1].lng, points[i].lat, points[i].lng
+    );
   }
+  return cum;
+}
+
+function closestPointIndex(points, poi) {
+  let min = Infinity, minIdx = 0;
+  for (let i = 0; i < points.length; i++) {
+    const d = getDistanceMeters(points[i].lat, points[i].lng, poi.location.lat, poi.location.lng);
+    if (d < min) { min = d; minIdx = i; }
+  }
+  return minIdx;
+}
+
+function projectAlongRouteMeters(overviewPolyline, poi) {
+  const pts = decodePolyline(overviewPolyline);
+  if (pts.length === 0) return 0;
+  const cum = accumulatePolylineDistances(pts);
+  const idx = closestPointIndex(pts, poi);
+  return cum[idx];
+}
+
+async function findBestStopInSegmentByPolyline(origin, destination, baseRoute, pois, segment, overviewPolyline) {
+  // Use robust segment filtering with along-route projection
+  const segmentStops = filterPoisBySegment(overviewPolyline, pois, segment, Number(process.env.SEGMENT_FILTER_DISTANCE_M || 1000));
+  if (segmentStops.length === 0) {
+    console.warn(`⚠️ No stops found within ${segment} segment`);
+    return null;
+  }
+  // Reuse original scoring logic on filtered POIs
+  const best = await findBestStop(origin, destination, baseRoute, segmentStops);
+  return best;
+}
+
+// Helper: filter POIs by proximity to a segment portion of the polyline
+function filterPoisBySegment(overviewPolyline, pois, segment, maxDistanceFromSegment = 1000) {
+  const points = decodePolyline(overviewPolyline);
+  if (points.length === 0) return [];
+
+  const cum = accumulatePolylineDistances(points);
+  const total = cum[cum.length - 1] || 1;
+  const oneThird = total / 3;
+
+  let minM = 0, maxM = total;
+  if (segment === 'start') { minM = 0; maxM = oneThird; }
+  else if (segment === 'middle') { minM = oneThird; maxM = 2 * oneThird; }
+  else if (segment === 'end') { minM = 2 * oneThird; maxM = total; }
+  else throw new Error("Invalid segment");
+
+  const annotated = [];
+  for (const poi of pois) {
+    // compute min lateral distance to route
+    let minDist = Infinity;
+    for (let i = 0; i < points.length; i++) {
+      const d = getDistanceMeters(poi.location.lat, poi.location.lng, points[i].lat, points[i].lng);
+      if (d < minDist) minDist = d;
+      if (minDist <= maxDistanceFromSegment) break;
+    }
+    if (minDist > maxDistanceFromSegment) continue;
+
+    const ar = projectAlongRouteMeters(overviewPolyline, poi);
+    if (ar < minM || ar > maxM) continue;
+
+    annotated.push({ ...poi, _arDist: ar, _routeProximityM: minDist });
+  }
+
+  return annotated;
+}
+
+// Compute globally optimal combo of one stop per keyword within a segment
+async function findBestStopsComboInSegment(origin, destination, baseRoute, perKeywordPois, segment, overviewPolyline, options = {}) {
+  const API_KEY = process.env.GOOGLE_MAPS_API_KEY;
+  const maxCandidatesPerKeyword = Number(process.env.MAX_CANDIDATES_PER_KEYWORD || options.maxCandidatesPerKeyword || 6);
+  const maxDistanceFromSegment = Number(process.env.SEGMENT_FILTER_DISTANCE_M || options.maxDistanceFromSegment || 1000);
+  const atDestThresholdM = Number(process.env.AT_DEST_THRESHOLD_M || options.atDestThresholdM || 200);
+
+  // 1) segment-gate + rating/route-proximity sort + cap
+  const filteredGroups = perKeywordPois.map(group => {
+    const segFiltered = filterPoisBySegment(overviewPolyline, group, segment, maxDistanceFromSegment);
+
+    // Determine segment center for tie-breaking by along-route distance
+    const pts = decodePolyline(overviewPolyline);
+    const cum = accumulatePolylineDistances(pts);
+    const total = cum[cum.length - 1] || 1;
+    const oneThird = total / 3;
+    const segmentCenterM = segment === 'start' ? oneThird / 2 : segment === 'middle' ? 1.5 * oneThird : (2.5 * oneThird);
+
+    const withScore = [...segFiltered].sort((a, b) => {
+      const pa = typeof a._routeProximityM === 'number' ? a._routeProximityM : Infinity;
+      const pb = typeof b._routeProximityM === 'number' ? b._routeProximityM : Infinity;
+      if (pa !== pb) return pa - pb; // prefer closer to route
+
+      const ra = typeof a.rating === 'number' ? a.rating : -1;
+      const rb = typeof b.rating === 'number' ? b.rating : -1;
+      if (rb !== ra) return rb - ra; // higher rating next
+
+      // segment-position tie breaker
+      const da = segment === 'start' ? a._arDist : segment === 'end' ? -a._arDist : Math.abs(a._arDist - segmentCenterM);
+      const db = segment === 'start' ? b._arDist : segment === 'end' ? -b._arDist : Math.abs(b._arDist - segmentCenterM);
+      return da - db;
+    });
+
+    return withScore.slice(0, Math.max(1, maxCandidatesPerKeyword));
+  });
+
+  // If any group has no candidates, no combo possible
+  if (filteredGroups.some(g => g.length === 0)) {
+    return null;
+  }
+
+  // Cartesian product of candidates (choose one stop per keyword)
+  function* cartesianProduct(groups) {
+    const indices = new Array(groups.length).fill(0);
+    const lengths = groups.map(g => g.length);
+    let done = false;
+    while (!done) {
+      yield indices.map((idx, i) => groups[i][idx]);
+      // increment
+      for (let i = groups.length - 1; i >= 0; i--) {
+        indices[i]++;
+        if (indices[i] < lengths[i]) break;
+        indices[i] = 0;
+        if (i === 0) done = true;
+      }
+    }
+  }
+
+  // Generate permutations of array indices [0..n-1]
+  function* permutations(arr) {
+    const a = arr.slice();
+    const n = a.length;
+    const c = new Array(n).fill(0);
+    yield a.slice();
+    let i = 1;
+    while (i < n) {
+      if (c[i] < i) {
+        const k = i % 2 && c[i];
+        [a[i], a[k]] = [a[k], a[i]];
+        c[i]++;
+        i = 1;
+        yield a.slice();
+      } else {
+        c[i] = 0;
+        i++;
+      }
+    }
+  }
+
+  const [destLat, destLng] = destination.split(',').map(Number);
+  const isAtDestination = poi => getDistanceMeters(poi.location.lat, poi.location.lng, destLat, destLng) <= atDestThresholdM;
+
+  // Simple in-memory cache to avoid duplicate Directions calls for same ordered waypoints
+  const routeCache = new Map();
+  async function getRouteDurationForWaypoints(orderedPois) {
+    // Skip waypoints that are effectively at the destination
+    const effectiveWaypoints = orderedPois.filter(p => !isAtDestination(p));
+    if (effectiveWaypoints.length === 0) {
+      return { totalDuration: baseRoute.duration, detour: 0 };
+    }
+    const key = `${segment}::` + effectiveWaypoints.map(p => `${p.location.lat},${p.location.lng}`).join('|');
+    if (routeCache.has(key)) return routeCache.get(key);
+
+    try {
+      const resp = await axios.get('https://maps.googleapis.com/maps/api/directions/json', {
+        params: {
+          origin,
+          destination,
+          waypoints: effectiveWaypoints.map(p => `${p.location.lat},${p.location.lng}`).join('|'),
+          key: API_KEY
+        }
+      });
+      const data = resp.data;
+      if (data.status !== 'OK') {
+        const result = { totalDuration: Number.MAX_SAFE_INTEGER, detour: Number.MAX_SAFE_INTEGER };
+        routeCache.set(key, result);
+        return result;
+      }
+      const totalDuration = data.routes[0].legs.reduce((sum, leg) => sum + leg.duration.value, 0);
+      const detour = totalDuration - baseRoute.duration;
+      const result = { totalDuration, detour };
+      routeCache.set(key, result);
+      return result;
+    } catch (err) {
+      const result = { totalDuration: Number.MAX_SAFE_INTEGER, detour: Number.MAX_SAFE_INTEGER };
+      routeCache.set(key, result);
+      return result;
+    }
+  }
+
+  let best = null;
+  let bestDetour = Number.MAX_SAFE_INTEGER;
+
+  const keywordIndices = filteredGroups.map((_, idx) => idx);
+
+  for (const combo of cartesianProduct(filteredGroups)) {
+    // enforce forward order inside segment via _arDist monotonicity
+    for (const order of permutations(keywordIndices)) {
+      const orderedPois = order.map(i => combo[i]);
+
+      let nonDecreasing = true;
+      for (let i = 1; i < orderedPois.length; i++) {
+        if ((orderedPois[i]._arDist || 0) < (orderedPois[i-1]._arDist || 0)) {
+          nonDecreasing = false; break;
+        }
+      }
+      if (!nonDecreasing) continue;
+
+      const { detour } = await getRouteDurationForWaypoints(orderedPois);
+      if (detour < bestDetour) {
+        bestDetour = detour;
+        best = {
+          selectedByKeywordIndex: combo.map(p => ({ ...p, detourSeconds: null, isAtDestination: isAtDestination(p) })),
+          ordered: order.map(i => ({ keywordIndex: i, stop: { ...combo[i], detourSeconds: null, isAtDestination: isAtDestination(combo[i]) } })),
+          totalDetourSeconds: detour
+        };
+      }
+    }
+  }
+
+  if (best) {
+    console.log(`[COMBO][${segment}] detour=${Math.round(best.totalDetourSeconds/60)}m, order=`,
+      best.ordered.map(o => ({ idx:o.keywordIndex, name: best.selectedByKeywordIndex[o.keywordIndex].name, arDist: Math.round(best.selectedByKeywordIndex[o.keywordIndex]._arDist||0) }))
+    );
+  }
+
+  return best;
+}
   
 
 module.exports = {
-  findBestStopInSegmentByPolyline
+  findBestStopInSegmentByPolyline,
+  findBestStopsComboInSegment
 };
