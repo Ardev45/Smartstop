@@ -48,16 +48,11 @@
   <div id="result"></div>
 
   <script>
-    // ===== Secured API helpers =====
     function getOrCreateDeviceId() {
       try {
         let id = localStorage.getItem('deviceId');
         if (!id) {
-          if (crypto && crypto.randomUUID) {
-            id = crypto.randomUUID();
-          } else {
-            id = 'dev-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-          }
+          id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : 'dev-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
           localStorage.setItem('deviceId', id);
         }
         return id;
@@ -65,18 +60,8 @@
         return 'dev-fallback';
       }
     }
-    function getApiKey() {
-      let k = localStorage.getItem('apiKey') || '';
-      if (!k) {
-        k = prompt('Enter API access key') || '';
-        if (k) localStorage.setItem('apiKey', k);
-      }
-      return k;
-    }
     function authHeaders() {
-      const key = getApiKey();
-      const dev = getOrCreateDeviceId();
-      return key ? { 'x-api-key': key, 'x-device-id': dev } : { 'x-device-id': dev };
+      return { 'x-device-id': getOrCreateDeviceId() };
     }
 
     let cachedOriginCoords = null;
@@ -285,7 +270,7 @@
         }
       } catch (err) {
         console.error(err);
-        resultDiv.innerHTML = '<strong>Error occurred. Check API key or try again.</strong>';
+        resultDiv.innerHTML = '<strong>Error occurred. Try again.</strong>';
       }
     });
 
@@ -312,8 +297,7 @@
 
     window.initAutocomplete = initAutocomplete;
     window.onload = () => {
-      // Touch auth once to ensure headers exist
-      authHeaders();
+      getOrCreateDeviceId();
       initAutocomplete();
     };
   </script>

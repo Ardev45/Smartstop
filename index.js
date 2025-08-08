@@ -10,7 +10,7 @@ const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const hpp = require('hpp');
-const { isKeyAllowed, getRateLimitIdentity } = require('./auth/keys');
+const { isDeviceAllowed, getRateLimitIdentity } = require('./auth/devices');
 
 dotenv.config();
 
@@ -48,8 +48,8 @@ app.use(express.urlencoded({ extended: false, limit: '200kb' }));
 // Prevent HTTP Parameter Pollution
 app.use(hpp());
 
-// CORS: allow all origins (device restriction handled by API key middleware)
-app.use(cors({ origin: true, methods: ['GET','POST','OPTIONS'], allowedHeaders: ['Origin','X-Requested-With','Content-Type','Accept','x-api-key','x-device-id'], maxAge: 86400 }));
+// CORS: allow all origins
+app.use(cors({ origin: true, methods: ['GET','POST','OPTIONS'], allowedHeaders: ['Origin','X-Requested-With','Content-Type','Accept','x-device-id'], maxAge: 86400 }));
 
 // Rate limiting (global)
 const limiter = rateLimit({
@@ -70,15 +70,11 @@ const smartStopLimiter = rateLimit({
   keyGenerator: (req, _res) => getRateLimitIdentity(req)
 });
 
-// Reusable route-level API key middleware (device-aware)
-function requireApiKey(req, res, next) {
-  const hasGate = Boolean(process.env.API_ACCESS_TOKEN) || Boolean(process.env.ALLOWED_API_KEYS || process.env.ALLOWED_API_KEYS_JSON || process.env.ALLOWED_KEYS_FILE);
-  if (!hasGate) return next();
-  if (req.method === 'OPTIONS') return next();
-  if (req.path === '/healthz') return next();
-  const providedKey = req.headers['x-api-key'];
-  const providedDeviceId = req.headers['x-device-id'];
-  if (isKeyAllowed(providedKey, providedDeviceId)) return next();
+// Device-only access middleware
+function requireDevice(req, res, next) {
+  if (req.method === 'OPTIONS' || req.path === '/healthz') return next();
+  const deviceId = req.headers['x-device-id'];
+  if (isDeviceAllowed(deviceId)) return next();
   return res.status(401).json({ error: 'Unauthorized' });
 }
 
@@ -109,7 +105,7 @@ app.get('/test/geocode', async (req, res) => {
 
 
 // ───────────── Distance validation endpoint (for long route filters) ─────────────
-app.get('/validate-distance', requireApiKey, async (req, res) => {
+app.get('/validate-distance', requireDevice, async (req, res) => {
   const { origin, destination } = req.query;
   const isNonEmptyString = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 200;
   if (!isNonEmptyString(origin) || !isNonEmptyString(destination)) {
@@ -250,7 +246,7 @@ function getRouteDistanceToPOI(routePoints, poi) {
 }
 
 // ───────────── Main Smart-Stop endpoint ─────────────
-app.post('/smart-stop', requireApiKey, smartStopLimiter, async (req, res) => {
+app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
   const contentType = req.headers['content-type'] || '';
   if (!contentType.includes('application/json')) {
     return res.status(415).json({ error: 'Unsupported Media Type. Use application/json.' });
@@ -492,7 +488,7 @@ app.post('/smart-stop', requireApiKey, smartStopLimiter, async (req, res) => {
 });
 
 // ───────────── Simple API test endpoint ─────────────
-app.get('/test/google', requireApiKey, async (_req, res) => {
+app.get('/test/google', requireDevice, async (_req, res) => {
   try {
     const result = await axios.get('https://maps.googleapis.com/maps/api/geocode/json', {
       params: { address: 'Chisinau', key: process.env.GOOGLE_MAPS_API_KEY }
