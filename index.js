@@ -29,7 +29,7 @@ if (enableHttps) {
     baseUri: ["'self'"],
     frameAncestors: ["'self'"],
     objectSrc: ["'none'"],
-    scriptSrc: ["'self'", 'https://maps.googleapis.com', 'https://maps.gstatic.com'],
+    scriptSrc: ["'self'", "'unsafe-inline'", 'https://maps.googleapis.com', 'https://maps.gstatic.com'],
     scriptSrcAttr: ["'none'"],
     styleSrc: ["'self'", 'https:', "'unsafe-inline'"],
     imgSrc: ["'self'", 'data:', 'https://maps.gstatic.com', 'https://maps.googleapis.com'],
