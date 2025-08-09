@@ -385,7 +385,7 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
           const seenIds = new Set();
           const seenCoords = new Set();
           // First pass: fixed 30km around segment anchor (origin for start, destination for end)
-          const fixedRadius = 30000;
+          const fixedRadius = Number(process.env.START_END_FIXED_RADIUS_M || 23000);
           const fixedAnchors = segmentName === 'start' ? [originCoords] : segmentName === 'end' ? [destinationCoords] : [];
           for (const anchor of fixedAnchors) {
             const useRankByDistance = true;
