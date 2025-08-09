@@ -475,6 +475,11 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
           const newDuration = metrics.duration;
           const inc = Math.max(0, newDuration - currentDuration);
           const candAr = projectAlongRouteMeters(currentPolyline, cand);
+          // Enforce non-decreasing along-route distance to avoid backtracking within segment
+          const MONO_TOL = Number(process.env.AR_MONO_TOLERANCE_M || 250);
+          if (candAr + MONO_TOL < state.lastPickArDist) {
+            continue;
+          }
           const nextState = {
             waypoints: nextWaypoints,
             duration: newDuration,
