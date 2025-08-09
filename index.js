@@ -381,13 +381,15 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
         for (const kw of group) {
           const keyword = kw.keyword;
           const minRating = kw.minRating !== undefined ? Number(kw.minRating) : null;
-          const collected = [];
+          let collected = [];
           const seenIds = new Set();
           const seenCoords = new Set();
-          for (const sp of samplePoints) {
-            const radius = Number(process.env.SEGMENT_SEARCH_RADIUS_M || 30000);
-            const useRankByDistance = true; // closest first at this point
-            const stops = await getStopsAlongRoute(sp, destinationCoords, keyword, radius, useRankByDistance);
+          // First pass: fixed 30km around segment anchor (origin for start, destination for end)
+          const fixedRadius = 30000;
+          const fixedAnchors = segmentName === 'start' ? [originCoords] : segmentName === 'end' ? [destinationCoords] : [];
+          for (const anchor of fixedAnchors) {
+            const useRankByDistance = true;
+            const stops = await getStopsAlongRoute(anchor, destinationCoords, keyword, fixedRadius, useRankByDistance);
             for (const poi of stops) {
               if (typeof minRating === 'number' && !isNaN(minRating)) {
                 if (!(typeof poi.rating === 'number' && poi.rating >= minRating)) continue;
@@ -408,7 +410,35 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
               collected.push(poi);
               if (collected.length >= targetCap) break;
             }
-            if (collected.length >= targetCap) break;
+          }
+          // Second pass: expand across segment only if none found in fixed radius (or not enough)
+          if (collected.length < Math.max(1, targetCap)) {
+            for (const sp of samplePoints) {
+              const radius = Number(process.env.SEGMENT_SEARCH_RADIUS_M || 30000);
+              const useRankByDistance = true; // closest first
+              const stops = await getStopsAlongRoute(sp, destinationCoords, keyword, radius, useRankByDistance);
+              for (const poi of stops) {
+                if (typeof minRating === 'number' && !isNaN(minRating)) {
+                  if (!(typeof poi.rating === 'number' && poi.rating >= minRating)) continue;
+                }
+                if (segmentName === 'end') {
+                  const maxDistToDest = Number(process.env.END_SEGMENT_MAX_DEST_DIST_M || 2000);
+                  if (getDistanceBetweenCoords(destinationCoords, poi.location) > maxDistToDest) continue;
+                }
+                const id = poi.place_id && String(poi.place_id);
+                const coordKey = `${poi.location.lat.toFixed(6)},${poi.location.lng.toFixed(6)}`;
+                if (id) {
+                  if (seenIds.has(id)) continue;
+                  seenIds.add(id);
+                } else {
+                  if (seenCoords.has(coordKey)) continue;
+                  seenCoords.add(coordKey);
+                }
+                collected.push(poi);
+                if (collected.length >= targetCap) break;
+              }
+              if (collected.length >= targetCap) break;
+            }
           }
           perKeywordPois.push(collected);
         }
