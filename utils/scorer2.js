@@ -286,12 +286,12 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
   function rankAndCap(pois, cap) {
     return [...pois]
       .sort((a, b) => {
-        const pa = typeof a._routeProximityM === 'number' ? a._routeProximityM : Infinity;
-        const pb = typeof b._routeProximityM === 'number' ? b._routeProximityM : Infinity;
-        if (pa !== pb) return pa - pb;
         const da = typeof a._arDist === 'number' ? a._arDist : Infinity;
         const db = typeof b._arDist === 'number' ? b._arDist : Infinity;
-        if (da !== db) return da - db; // earlier along the route first
+        if (da !== db) return da - db; // earliest along current route first
+        const pa = typeof a._routeProximityM === 'number' ? a._routeProximityM : Infinity;
+        const pb = typeof b._routeProximityM === 'number' ? b._routeProximityM : Infinity;
+        if (pa !== pb) return pa - pb; // then closest to route
         const ra = typeof a.rating === 'number' ? a.rating : -1;
         const rb = typeof b.rating === 'number' ? b.rating : -1;
         return rb - ra;
@@ -412,12 +412,11 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
             filterByPolylineProximity(currentPolyline, coarseGroups[kwIdx], Number.MAX_SAFE_INTEGER),
             BEAM_WIDTH
           );
-          console.log(`[RC][${segment}] step ${t} beam candidates (fallback):`, candidates.length);
         } else {
           candidates = rankAndCap(candidates, BEAM_WIDTH);
-          console.log(`[RC][${segment}] step ${t} beam candidates:`, candidates.length);
         }
 
+        const zeroStates = [];
         for (const cand of candidates) {
           const nextWaypoints = [...state.waypoints];
           const atDest = isAtDestination(cand);
@@ -434,13 +433,22 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
             perStopIncrements: [...state.perStopIncrements, inc],
             lastPickArDist: candAr
           };
-          nextBeam.push(nextState);
+          if (inc === 0) {
+            zeroStates.push(nextState);
+          } else {
+            nextBeam.push(nextState);
+          }
+        }
+        // If any zero-detour states exist, prefer the earliest along-route and short-circuit this beam path
+        if (zeroStates.length > 0) {
+          zeroStates.sort((a, b) => a.lastPickArDist - b.lastPickArDist);
+          // Replace any accumulated non-zero expansions for this state with the best zero-detour choice
+          nextBeam.push(zeroStates[0]);
         }
       }
       // Keep top BEAM_WIDTH by duration, then earliest along-route pick
       nextBeam.sort((a, b) => (a.duration - b.duration) || (a.lastPickArDist - b.lastPickArDist));
       beam = nextBeam.slice(0, Math.max(1, BEAM_WIDTH));
-      console.log(`[RC][${segment}] step ${t} beam size after prune:`, beam.length);
       if (beam.length === 0) break;
     }
 
