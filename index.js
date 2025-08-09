@@ -11,10 +11,15 @@ const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const hpp = require('hpp');
 const { isDeviceAllowed, getRateLimitIdentity } = require('./auth/devices');
+const { execSync } = require('child_process');
 
 dotenv.config();
 
 const app = express();
+
+// App version (git short hash or env)
+let APP_VERSION = process.env.APP_VERSION || '';
+try { APP_VERSION = execSync('git rev-parse --short HEAD').toString().trim(); } catch (_) { if (!APP_VERSION) APP_VERSION = String(Date.now()); }
 
 // Behind proxies (Elastic Beanstalk / Load Balancer)
 app.set('trust proxy', 1);
@@ -28,6 +33,12 @@ app.use(helmet({
   hsts: enableHttps ? undefined : false,
   contentSecurityPolicy: false
 }));
+
+// Version header for all responses
+app.use((req, res, next) => {
+  res.setHeader('X-App-Version', APP_VERSION);
+  next();
+});
 
 // Optional HTTPS enforcement
 if (process.env.ENFORCE_HTTPS === 'true') {
@@ -605,7 +616,7 @@ app.get('/test/google', requireDevice, async (_req, res) => {
 });
 
 // Health check
-app.get('/healthz', (_req, res) => res.status(200).json({ status: 'ok' }));
+app.get('/healthz', (_req, res) => res.status(200).json({ status: 'ok', version: APP_VERSION }));
 
 // ───────────── Start server ─────────────
 const PORT = process.env.PORT || 8080; // Prefer env PORT
@@ -613,4 +624,5 @@ app.listen(PORT, () => {
   console.log(`✅ Server running on http://localhost:${PORT}`);
   console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`🔧 Port: ${PORT}`);
+  console.log(`🧩 Version: ${APP_VERSION}`);
 });
