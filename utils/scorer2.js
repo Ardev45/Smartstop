@@ -415,7 +415,6 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
         const dynamicCap = Math.max(BEAM_WIDTH * 3, 10);
         const candidates = pickStepCandidates(currentPolyline, coarseGroups[kwIdx], dynamicCap);
 
-        const zeroStates = [];
         for (const cand of candidates) {
           const nextWaypoints = [...state.waypoints];
           const atDest = isAtDestination(cand);
@@ -432,17 +431,7 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
             perStopIncrements: [...state.perStopIncrements, inc],
             lastPickArDist: candAr
           };
-          if (inc === 0) {
-            zeroStates.push(nextState);
-          } else {
-            nextBeam.push(nextState);
-          }
-        }
-        // If any zero-detour states exist, prefer the earliest along-route and short-circuit this beam path
-        if (zeroStates.length > 0) {
-          zeroStates.sort((a, b) => a.lastPickArDist - b.lastPickArDist);
-          // Replace any accumulated non-zero expansions for this state with the best zero-detour choice
-          nextBeam.push(zeroStates[0]);
+          nextBeam.push(nextState);
         }
       }
       // Keep top BEAM_WIDTH by duration, then earliest along-route pick
