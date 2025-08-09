@@ -4,7 +4,7 @@ const axios = require('axios');
 const { getCoordinates, getStopsAlongRoute } = require('./services/places');
 const { getRoute } = require('./services/directions');
 const { findBestStop, findBestStopCombo } = require('./utils/scorer');
-const { findBestStopInSegmentByPolyline, findBestStopsComboInSegment } = require('./utils/scorer2');
+const { findBestStopInSegmentByPolyline, findBestStopsComboInSegment, findBestStopsComboRouteConditioned } = require('./utils/scorer2');
 const polyline = require('@mapbox/polyline');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -389,15 +389,15 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
           perKeywordPois.push(mergedStops);
         }
 
-        // Compute optimal combo and intra-segment order
-        const combo = await findBestStopsComboInSegment(
+        // Compute optimal combo and intra-segment order (route-conditioned)
+        const combo = await findBestStopsComboRouteConditioned(
           `${originCoords.lat},${originCoords.lng}`,
           `${destinationCoords.lat},${destinationCoords.lng}`,
           baseRoute,
           perKeywordPois,
           segmentName,
           baseRoute.polyline,
-          { maxCandidatesPerKeyword: Number(process.env.MAX_CANDIDATES_PER_KEYWORD || 6) }
+          { maxCandidatesPerKeyword: Number(process.env.MAX_CANDIDATES_PER_KEYWORD || 6), beamWidth: Number(process.env.BEAM_WIDTH || 5) }
         );
 
         if (!combo) {
@@ -473,7 +473,8 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
         ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(waypoints)}`
         : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
 
-      return res.json({ stops: results, mapsLink });
+      const totalDetourSeconds = results.reduce((acc, r) => acc + (r.stop?.detourSeconds || 0), 0);
+      return res.json({ stops: results, totalDetourSeconds, mapsLink });
     } else {
       // ───────────── SYSTEM 1 LOGIC (short trips, ≤30km, origin-based) ─────────────
 

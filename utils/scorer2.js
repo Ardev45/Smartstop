@@ -96,7 +96,7 @@ function filterPoisBySegment(overviewPolyline, pois, segment, maxDistanceFromSeg
   return annotated;
 }
 
-// Compute globally optimal combo of one stop per keyword within a segment
+// Compute globally optimal combo of one stop per keyword within a segment (original polyline-based)
 async function findBestStopsComboInSegment(origin, destination, baseRoute, perKeywordPois, segment, overviewPolyline, options = {}) {
   const API_KEY = process.env.GOOGLE_MAPS_API_KEY;
   const maxCandidatesPerKeyword = Number(process.env.MAX_CANDIDATES_PER_KEYWORD || options.maxCandidatesPerKeyword || 6);
@@ -195,7 +195,7 @@ async function findBestStopsComboInSegment(origin, destination, baseRoute, perKe
           origin,
           destination,
           waypoints: effectiveWaypoints.map(p => `${p.location.lat},${p.location.lng}`).join('|'),
-          key: API_KEY
+          key: process.env.GOOGLE_MAPS_API_KEY
         }
       });
       const data = resp.data;
@@ -254,9 +254,195 @@ async function findBestStopsComboInSegment(origin, destination, baseRoute, perKe
 
   return best;
 }
+
+// ───────────── Route-conditioned combo search with beam ─────────────
+async function findBestStopsComboRouteConditioned(origin, destination, baseRoute, perKeywordPois, segment, overviewPolyline, options = {}) {
+  const SEGMENT_FILTER_DISTANCE_M = Number(process.env.SEGMENT_FILTER_DISTANCE_M || options.maxDistanceFromSegment || 1000);
+  const AT_DEST_THRESHOLD_M = Number(process.env.AT_DEST_THRESHOLD_M || options.atDestThresholdM || 200);
+  const MAX_CAND = Number(process.env.MAX_CANDIDATES_PER_KEYWORD || options.maxCandidatesPerKeyword || 6);
+  const BEAM_WIDTH = Number(process.env.BEAM_WIDTH || options.beamWidth || 5);
+  const API_KEY = process.env.GOOGLE_MAPS_API_KEY;
+
+  const [destLat, destLng] = destination.split(',').map(Number);
+  const isAtDestination = poi => getDistanceMeters(poi.location.lat, poi.location.lng, destLat, destLng) <= AT_DEST_THRESHOLD_M;
+
+  function filterByPolylineProximity(polylineStr, pois, thresholdM) {
+    const pts = decodePolyline(polylineStr);
+    if (pts.length === 0) return [];
+    return pois
+      .map(poi => {
+        let minD = Infinity;
+        for (let i = 0; i < pts.length; i++) {
+          const d = getDistanceMeters(poi.location.lat, poi.location.lng, pts[i].lat, pts[i].lng);
+          if (d < minD) minD = d;
+          if (minD <= thresholdM) break;
+        }
+        return { poi, minD };
+      })
+      .filter(x => x.minD <= thresholdM)
+      .map(x => ({ ...x.poi, _routeProximityM: x.minD }));
+  }
+
+  function rankAndCap(pois, cap) {
+    return [...pois]
+      .sort((a, b) => {
+        const pa = typeof a._routeProximityM === 'number' ? a._routeProximityM : Infinity;
+        const pb = typeof b._routeProximityM === 'number' ? b._routeProximityM : Infinity;
+        if (pa !== pb) return pa - pb;
+        const ra = typeof a.rating === 'number' ? a.rating : -1;
+        const rb = typeof b.rating === 'number' ? b.rating : -1;
+        return rb - ra;
+      })
+      .slice(0, Math.max(1, cap));
+  }
+
+  const routeCache = new Map();
+  async function routeMetrics(waypoints) {
+    // Exclude at-destination waypoints
+    const effective = waypoints.filter(p => !isAtDestination(p));
+    const key = effective.map(p => `${p.location.lat},${p.location.lng}`).join('|');
+    if (routeCache.has(key)) return routeCache.get(key);
+    try {
+      const resp = await axios.get('https://maps.googleapis.com/maps/api/directions/json', {
+        params: {
+          origin,
+          destination,
+          waypoints: key,
+          key: API_KEY
+        }
+      });
+      const data = resp.data;
+      if (data.status !== 'OK') {
+        const res = { duration: Number.MAX_SAFE_INTEGER, polylineStr: baseRoute.polyline };
+        routeCache.set(key, res);
+        return res;
+      }
+      const duration = data.routes[0].legs.reduce((s, l) => s + l.duration.value, 0);
+      const polylineStr = data.routes[0].overview_polyline.points;
+      const res = { duration, polylineStr };
+      routeCache.set(key, res);
+      return res;
+    } catch (_) {
+      const res = { duration: Number.MAX_SAFE_INTEGER, polylineStr: baseRoute.polyline };
+      routeCache.set(key, res);
+      return res;
+    }
+  }
+
+  // Coarse initial filtering per keyword on base polyline
+  const coarseGroups = perKeywordPois.map(group => {
+    const segFiltered = filterPoisBySegment(overviewPolyline, group, segment, SEGMENT_FILTER_DISTANCE_M);
+    // rating desc
+    const sorted = segFiltered.sort((a, b) => {
+      const ra = typeof a.rating === 'number' ? a.rating : -1;
+      const rb = typeof b.rating === 'number' ? b.rating : -1;
+      return rb - ra;
+    });
+    return sorted.slice(0, Math.max(1, MAX_CAND));
+  });
+
+  if (coarseGroups.some(g => g.length === 0)) return null;
+
+  // Permute keyword order inside segment
+  function* permutations(arr) {
+    const a = arr.slice();
+    const n = a.length;
+    const c = new Array(n).fill(0);
+    yield a.slice();
+    let i = 1;
+    while (i < n) {
+      if (c[i] < i) {
+        const k = i % 2 && c[i];
+        [a[i], a[k]] = [a[k], a[i]];
+        c[i]++;
+        i = 1;
+        yield a.slice();
+      } else {
+        c[i] = 0;
+        i++;
+      }
+    }
+  }
+
+  let globalBest = null;
+  let globalBestDuration = Number.MAX_SAFE_INTEGER;
+
+  const keywordIdxs = coarseGroups.map((_, idx) => idx);
+
+  for (const perm of permutations(keywordIdxs)) {
+    // Beam state
+    let beam = [{ waypoints: [], duration: baseRoute.duration, polylineStr: baseRoute.polyline, picks: [], perStopIncrements: [] }];
+
+    for (let t = 0; t < perm.length; t++) {
+      const kwIdx = perm[t];
+      const nextBeam = [];
+      for (const state of beam) {
+        // Refresh current route metrics for this beam state (ensures polylineStr is valid)
+        const current = await routeMetrics(state.waypoints);
+        const currentDuration = current.duration === Number.MAX_SAFE_INTEGER ? state.duration : current.duration;
+        const currentPolyline = current.polylineStr || state.polylineStr;
+
+        // Route-conditioned proximity filter for the next keyword
+        let candidates = filterByPolylineProximity(currentPolyline, coarseGroups[kwIdx], SEGMENT_FILTER_DISTANCE_M);
+        if (candidates.length === 0) {
+          // fallback: take nearest by distance without threshold
+          candidates = rankAndCap(
+            coarseGroups[kwIdx].map(p => ({ ...p, _routeProximityM: getDistanceMeters(p.location.lat, p.location.lng, decodePolyline(currentPolyline)[0].lat, decodePolyline(currentPolyline)[0].lng) })),
+            BEAM_WIDTH
+          );
+        } else {
+          candidates = rankAndCap(candidates, BEAM_WIDTH);
+        }
+
+        for (const cand of candidates) {
+          const nextWaypoints = [...state.waypoints];
+          const atDest = isAtDestination(cand);
+          if (!atDest) nextWaypoints.push(cand);
+          const metrics = await routeMetrics(nextWaypoints);
+          const newDuration = metrics.duration;
+          const inc = newDuration - currentDuration;
+          const nextState = {
+            waypoints: nextWaypoints,
+            duration: newDuration,
+            polylineStr: metrics.polylineStr,
+            picks: [...state.picks, { kwIdx, cand, inc }],
+            perStopIncrements: [...state.perStopIncrements, inc]
+          };
+          nextBeam.push(nextState);
+        }
+      }
+      // Keep top BEAM_WIDTH by duration
+      nextBeam.sort((a, b) => a.duration - b.duration);
+      beam = nextBeam.slice(0, Math.max(1, BEAM_WIDTH));
+      if (beam.length === 0) break;
+    }
+
+    if (beam.length === 0) continue;
+    const bestState = beam[0];
+    if (bestState.duration < globalBestDuration) {
+      globalBestDuration = bestState.duration;
+      // Build outputs
+      const selectedByKeywordIndex = new Array(coarseGroups.length).fill(null);
+      const ordered = [];
+      for (let i = 0; i < bestState.picks.length; i++) {
+        const { kwIdx, cand, inc } = bestState.picks[i];
+        selectedByKeywordIndex[kwIdx] = { ...cand, isAtDestination: isAtDestination(cand), detourSeconds: inc };
+        ordered.push({ keywordIndex: kwIdx, stop: { ...cand, isAtDestination: isAtDestination(cand), detourSeconds: inc } });
+      }
+      globalBest = {
+        selectedByKeywordIndex,
+        ordered,
+        totalDetourSeconds: bestState.duration - baseRoute.duration
+      };
+    }
+  }
+
+  return globalBest;
+}
   
 
 module.exports = {
   findBestStopInSegmentByPolyline,
-  findBestStopsComboInSegment
+  findBestStopsComboInSegment,
+  findBestStopsComboRouteConditioned
 };
