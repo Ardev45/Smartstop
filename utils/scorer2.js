@@ -348,7 +348,12 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
     return sorted.slice(0, Math.max(1, MAX_CAND));
   });
 
-  if (coarseGroups.some(g => g.length === 0)) return null;
+  console.log(`[RC][${segment}] coarse sizes:`, coarseGroups.map(g => g.length));
+
+  if (coarseGroups.some(g => g.length === 0)) {
+    console.warn(`[RC][${segment}] abort: empty coarse group`);
+    return null;
+  }
 
   // Permute keyword order inside segment
   function* permutations(arr) {
@@ -377,6 +382,7 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
   const keywordIdxs = coarseGroups.map((_, idx) => idx);
 
   for (const perm of permutations(keywordIdxs)) {
+    console.log(`[RC][${segment}] perm:`, perm.join('>'));
     // Beam state
     let beam = [{ waypoints: [], duration: baseRoute.duration, polylineStr: baseRoute.polyline, picks: [], perStopIncrements: [], lastPickArDist: 0 }];
 
@@ -397,8 +403,10 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
             filterByPolylineProximity(currentPolyline, coarseGroups[kwIdx], Number.MAX_SAFE_INTEGER),
             BEAM_WIDTH
           );
+          console.log(`[RC][${segment}] step ${t} beam candidates (fallback):`, candidates.length);
         } else {
           candidates = rankAndCap(candidates, BEAM_WIDTH);
+          console.log(`[RC][${segment}] step ${t} beam candidates:`, candidates.length);
         }
 
         for (const cand of candidates) {
@@ -423,11 +431,13 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
       // Keep top BEAM_WIDTH by duration, then earliest along-route pick
       nextBeam.sort((a, b) => (a.duration - b.duration) || (a.lastPickArDist - b.lastPickArDist));
       beam = nextBeam.slice(0, Math.max(1, BEAM_WIDTH));
+      console.log(`[RC][${segment}] step ${t} beam size after prune:`, beam.length);
       if (beam.length === 0) break;
     }
 
     if (beam.length === 0) continue;
     const bestState = beam[0];
+    console.log(`[RC][${segment}] bestState duration:`, bestState.duration, 'stops:', bestState.picks.length);
     if (bestState.duration <= globalBestDuration) {
       globalBestDuration = bestState.duration;
       // Build outputs
@@ -449,9 +459,11 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
         orderedWaypoints,
         totalDetourSeconds: bestState.duration - baseRoute.duration
       };
+      console.log(`[RC][${segment}] chose plan totalDetourSec=`, globalBest.totalDetourSeconds, 'ordered=', ordered.map(o => o.stop.name).join(' → '));
     }
   }
 
+  if (!globalBest) console.warn(`[RC][${segment}] returning null (no beam result)`);
   return globalBest;
 }
   
