@@ -276,10 +276,11 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
           const d = getDistanceMeters(poi.location.lat, poi.location.lng, pts[i].lat, pts[i].lng);
           if (d < minD) minD = d;
         }
-        return { poi, minD };
+        const ar = projectAlongRouteMeters(polylineStr, poi);
+        return { poi, minD, ar };
       })
       .filter(x => x.minD <= thresholdM)
-      .map(x => ({ ...x.poi, _routeProximityM: x.minD }));
+      .map(x => ({ ...x.poi, _routeProximityM: x.minD, _arDist: x.ar }));
   }
 
   function rankAndCap(pois, cap) {
@@ -288,6 +289,9 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
         const pa = typeof a._routeProximityM === 'number' ? a._routeProximityM : Infinity;
         const pb = typeof b._routeProximityM === 'number' ? b._routeProximityM : Infinity;
         if (pa !== pb) return pa - pb;
+        const da = typeof a._arDist === 'number' ? a._arDist : Infinity;
+        const db = typeof b._arDist === 'number' ? b._arDist : Infinity;
+        if (da !== db) return da - db; // earlier along the route first
         const ra = typeof a.rating === 'number' ? a.rating : -1;
         const rb = typeof b.rating === 'number' ? b.rating : -1;
         return rb - ra;
@@ -336,6 +340,9 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
       const pa = typeof a._routeProximityM === 'number' ? a._routeProximityM : Infinity;
       const pb = typeof b._routeProximityM === 'number' ? b._routeProximityM : Infinity;
       if (pa !== pb) return pa - pb;
+      const da = typeof a._arDist === 'number' ? a._arDist : Infinity;
+      const db = typeof b._arDist === 'number' ? b._arDist : Infinity;
+      if (da !== db) return da - db;
       const ra = typeof a.rating === 'number' ? a.rating : -1;
       const rb = typeof b.rating === 'number' ? b.rating : -1;
       return rb - ra;
@@ -373,7 +380,7 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
 
   for (const perm of permutations(keywordIdxs)) {
     // Beam state
-    let beam = [{ waypoints: [], duration: baseRoute.duration, polylineStr: baseRoute.polyline, picks: [], perStopIncrements: [] }];
+    let beam = [{ waypoints: [], duration: baseRoute.duration, polylineStr: baseRoute.polyline, picks: [], perStopIncrements: [], lastPickArDist: 0 }];
 
     for (let t = 0; t < perm.length; t++) {
       const kwIdx = perm[t];
@@ -403,18 +410,20 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
           const metrics = await routeMetrics(nextWaypoints);
           const newDuration = metrics.duration;
           const inc = Math.max(0, newDuration - currentDuration);
+          const candAr = projectAlongRouteMeters(currentPolyline, cand);
           const nextState = {
             waypoints: nextWaypoints,
             duration: newDuration,
             polylineStr: metrics.polylineStr,
             picks: [...state.picks, { kwIdx, cand, inc }],
-            perStopIncrements: [...state.perStopIncrements, inc]
+            perStopIncrements: [...state.perStopIncrements, inc],
+            lastPickArDist: candAr
           };
           nextBeam.push(nextState);
         }
       }
-      // Keep top BEAM_WIDTH by duration
-      nextBeam.sort((a, b) => a.duration - b.duration);
+      // Keep top BEAM_WIDTH by duration, then earliest along-route pick
+      nextBeam.sort((a, b) => (a.duration - b.duration) || (a.lastPickArDist - b.lastPickArDist));
       beam = nextBeam.slice(0, Math.max(1, BEAM_WIDTH));
       if (beam.length === 0) break;
     }
