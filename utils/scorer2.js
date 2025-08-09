@@ -299,6 +299,13 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
       .slice(0, Math.max(1, cap));
   }
 
+  function pickStepCandidates(currentPolyline, group, cap) {
+    // Compute proximity and along-route distance to current polyline for the entire group
+    const enriched = filterByPolylineProximity(currentPolyline, group, Number.MAX_SAFE_INTEGER);
+    // Order earliest along-route, then closest, then rating; cap
+    return rankAndCap(enriched, cap);
+  }
+
   const routeCache = new Map();
   async function routeMetrics(waypoints) {
     // Exclude at-destination waypoints
@@ -404,17 +411,9 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
         const currentDuration = current.duration === Number.MAX_SAFE_INTEGER ? state.duration : current.duration;
         const currentPolyline = current.polylineStr || state.polylineStr;
 
-        // Route-conditioned filtering for the next keyword against current polyline and segment
-        let candidates = filterPoisBySegment(currentPolyline, coarseGroups[kwIdx], segment, SEGMENT_FILTER_DISTANCE_M);
-        if (!candidates || candidates.length === 0) {
-          // fallback: proximity to the full current polyline (no threshold), then cap
-          candidates = rankAndCap(
-            filterByPolylineProximity(currentPolyline, coarseGroups[kwIdx], Number.MAX_SAFE_INTEGER),
-            BEAM_WIDTH
-          );
-        } else {
-          candidates = rankAndCap(candidates, BEAM_WIDTH);
-        }
+        // Route-conditioned step candidates: nearest along current polyline, no strict segment gate
+        const dynamicCap = Math.max(BEAM_WIDTH * 3, 10);
+        const candidates = pickStepCandidates(currentPolyline, coarseGroups[kwIdx], dynamicCap);
 
         const zeroStates = [];
         for (const cand of candidates) {
