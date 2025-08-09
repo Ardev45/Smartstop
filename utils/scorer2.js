@@ -330,9 +330,12 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
 
   // Coarse initial filtering per keyword on base polyline
   const coarseGroups = perKeywordPois.map(group => {
-    const segFiltered = filterPoisBySegment(overviewPolyline, group, segment, SEGMENT_FILTER_DISTANCE_M);
-    // rating desc
-    const sorted = segFiltered.sort((a, b) => {
+    // Relaxed: proximity to base polyline only to avoid over-pruning; no along-route gating here
+    const prox = filterByPolylineProximity(overviewPolyline, group, SEGMENT_FILTER_DISTANCE_M);
+    const sorted = prox.sort((a, b) => {
+      const pa = typeof a._routeProximityM === 'number' ? a._routeProximityM : Infinity;
+      const pb = typeof b._routeProximityM === 'number' ? b._routeProximityM : Infinity;
+      if (pa !== pb) return pa - pb;
       const ra = typeof a.rating === 'number' ? a.rating : -1;
       const rb = typeof b.rating === 'number' ? b.rating : -1;
       return rb - ra;
