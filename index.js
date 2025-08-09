@@ -526,12 +526,34 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
         return res.status(404).json({ message: 'No optimal stops found for any keyword' });
       }
 
-      const waypoints = orderedWaypoints.join('|');
-      const mapsLink = waypoints
-        ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(waypoints)}`
-        : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
-
-      const totalDetourSeconds = results.reduce((acc, r) => acc + (r.stop?.detourSeconds || 0), 0);
+      const waypointsArr = orderedWaypoints;
+      let mapsLink;
+      let totalDetourSeconds = 0;
+      if (waypointsArr.length > 0) {
+        const wpStr = waypointsArr.join('|');
+        mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent('optimize:true|' + wpStr)}`;
+        try {
+          const params = {
+            origin: `${originCoords.lat},${originCoords.lng}`,
+            destination: `${destinationCoords.lat},${destinationCoords.lng}`,
+            waypoints: `optimize:true|${wpStr}`,
+            key: process.env.GOOGLE_MAPS_API_KEY
+          };
+          const resp = await axios.get('https://maps.googleapis.com/maps/api/directions/json', { params });
+          if (resp.data && resp.data.status === 'OK') {
+            const duration = resp.data.routes[0].legs.reduce((s, l) => s + l.duration.value, 0);
+            totalDetourSeconds = Math.max(0, duration - baseRoute.duration);
+          } else {
+            // Fallback: keep previous approximation
+            totalDetourSeconds = results.reduce((acc, r) => acc + (r.stop?.detourSeconds || 0), 0);
+          }
+        } catch (_) {
+          totalDetourSeconds = results.reduce((acc, r) => acc + (r.stop?.detourSeconds || 0), 0);
+        }
+      } else {
+        mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
+        totalDetourSeconds = 0;
+      }
       return res.json({ stops: results, totalDetourSeconds, mapsLink });
     } else {
       // ───────────── SYSTEM 1 LOGIC (short trips, ≤30km, origin-based) ─────────────

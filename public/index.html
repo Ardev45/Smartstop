@@ -258,7 +258,8 @@
             .map(({ stop }) => `${stop.location.lat},${stop.location.lng}`)
             .join('|');
 
-          const fullRouteLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${encodeURIComponent(allWaypoints)}`;
+          const fallbackFullRouteLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${encodeURIComponent(allWaypoints)}`;
+          const fullRouteLink = json.mapsLink || fallbackFullRouteLink;
           html += `
             <hr>
             <div class="route-summary">

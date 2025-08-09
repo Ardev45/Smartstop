@@ -340,27 +340,31 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
     // Exclude at-destination waypoints
     const effective = waypoints.filter(p => !isAtDestination(p));
     if (effective.length === 0) {
-      return { duration: baseRoute.duration, polylineStr: baseRoute.polyline };
+      return { duration: baseRoute.duration, polylineStr: baseRoute.polyline, waypointOrder: [] };
     }
-    const key = effective.map(p => `${p.location.lat},${p.location.lng}`).join('|');
+    const coords = effective.map(p => `${p.location.lat},${p.location.lng}`);
+    // Cache by exact input order so waypoint_order indices remain consistent
+    const key = `opt:${coords.join('|')}`;
     if (routeCache.has(key)) return routeCache.get(key);
     try {
       const params = { origin, destination, key: API_KEY };
-      if (key) params.waypoints = key;
+      // Ask Google to optimize waypoint order for minimal duration
+      params.waypoints = `optimize:true|${coords.join('|')}`;
       const resp = await axios.get('https://maps.googleapis.com/maps/api/directions/json', { params });
       const data = resp.data;
       if (data.status !== 'OK') {
-        const res = { duration: Number.MAX_SAFE_INTEGER, polylineStr: baseRoute.polyline };
+        const res = { duration: Number.MAX_SAFE_INTEGER, polylineStr: baseRoute.polyline, waypointOrder: [] };
         routeCache.set(key, res);
         return res;
       }
       const duration = data.routes[0].legs.reduce((s, l) => s + l.duration.value, 0);
       const polylineStr = data.routes[0].overview_polyline.points;
-      const res = { duration, polylineStr };
+      const waypointOrder = Array.isArray(data.routes[0].waypoint_order) ? data.routes[0].waypoint_order : [];
+      const res = { duration, polylineStr, waypointOrder };
       routeCache.set(key, res);
       return res;
     } catch (_) {
-      const res = { duration: Number.MAX_SAFE_INTEGER, polylineStr: baseRoute.polyline };
+      const res = { duration: Number.MAX_SAFE_INTEGER, polylineStr: baseRoute.polyline, waypointOrder: [] };
       routeCache.set(key, res);
       return res;
     }
@@ -492,25 +496,48 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
     const bestState = beam[0];
     console.log(`[RC][${segment}] bestState duration:`, bestState.duration, 'stops:', bestState.picks.length);
     if (bestState.duration <= globalBestDuration) {
-      globalBestDuration = bestState.duration;
-      // Build outputs
+      // Re-evaluate the final set of waypoints with optimization to get the true minimal duration and order
+      const finalMetrics = await routeMetrics(bestState.waypoints);
+      globalBestDuration = finalMetrics.duration;
+      // Build outputs using optimized order
       const selectedByKeywordIndex = new Array(coarseGroups.length).fill(null);
-      const ordered = [];
-      const orderedWaypoints = [];
+      // Map kwIdx -> chosen stop
+      const kwToStop = new Map();
+      const kwToInc = new Map();
       for (let i = 0; i < bestState.picks.length; i++) {
         const { kwIdx, cand, inc } = bestState.picks[i];
         const stopOut = { ...cand, isAtDestination: isAtDestination(cand), detourSeconds: inc };
+        kwToStop.set(kwIdx, stopOut);
+        kwToInc.set(kwIdx, inc);
         selectedByKeywordIndex[kwIdx] = stopOut;
-        ordered.push({ keywordIndex: kwIdx, stop: stopOut });
-        if (!stopOut.isAtDestination) {
-          orderedWaypoints.push(`${stopOut.location.lat},${stopOut.location.lng}`);
+      }
+      // Compose ordered waypoints according to Google's optimized order
+      const nonDestStops = bestState.waypoints; // already excludes destination-near points
+      const orderIdxs = finalMetrics.waypointOrder && finalMetrics.waypointOrder.length === nonDestStops.length
+        ? finalMetrics.waypointOrder
+        : nonDestStops.map((_, idx) => idx);
+      const orderedWaypoints = orderIdxs.map(i => `${nonDestStops[i].location.lat},${nonDestStops[i].location.lng}`);
+      // Also build ordered array of { keywordIndex, stop } in that same order
+      const ordered = [];
+      // Build a lookup from coordinates to kwIdx (unique by rounded coords)
+      const coordToKwIdx = new Map();
+      for (const { kwIdx, cand } of bestState.picks) {
+        const key = `${cand.location.lat.toFixed(6)},${cand.location.lng.toFixed(6)}`;
+        coordToKwIdx.set(key, kwIdx);
+      }
+      for (const i of orderIdxs) {
+        const stop = nonDestStops[i];
+        const key = `${stop.location.lat.toFixed(6)},${stop.location.lng.toFixed(6)}`;
+        const kwIdx = coordToKwIdx.get(key);
+        if (typeof kwIdx === 'number') {
+          ordered.push({ keywordIndex: kwIdx, stop: kwToStop.get(kwIdx) });
         }
       }
       globalBest = {
         selectedByKeywordIndex,
         ordered,
         orderedWaypoints,
-        totalDetourSeconds: bestState.duration - baseRoute.duration
+        totalDetourSeconds: Math.max(0, finalMetrics.duration - baseRoute.duration)
       };
       console.log(`[RC][${segment}] chose plan totalDetourSec=`, globalBest.totalDetourSeconds, 'ordered=', ordered.map(o => o.stop.name).join(' → '));
     }
