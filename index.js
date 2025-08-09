@@ -538,6 +538,7 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
           const coords = [...waypointsArr];
           let bestOrder = coords;
           let bestDuration = Number.MAX_SAFE_INTEGER;
+          const debugFinal = process.env.DEBUG_FINAL_ORDER === 'true';
           // Evaluate a given waypoint order
           async function evalOrder(orderArr) {
             const orderStr = orderArr.join('|');
@@ -549,7 +550,11 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
             };
             const resp = await axios.get('https://maps.googleapis.com/maps/api/directions/json', { params });
             if (!resp.data || resp.data.status !== 'OK') return Number.MAX_SAFE_INTEGER;
-            return resp.data.routes[0].legs.reduce((s, l) => s + l.duration.value, 0);
+            const dur = resp.data.routes[0].legs.reduce((s, l) => s + l.duration.value, 0);
+            if (debugFinal) {
+              console.log('[FINAL-ORDER][eval]', orderStr, '→', dur);
+            }
+            return dur;
           }
           // Permutation generator (Heap's algorithm)
           async function searchBestPermutation(arr) {
@@ -587,6 +592,9 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
               if (order.length === coords.length) bestOrder = order.map(i => coords[i]);
               bestDuration = resp.data.routes[0].legs.reduce((s, l) => s + l.duration.value, 0);
             }
+          }
+          if (debugFinal) {
+            console.log('[FINAL-ORDER][best]', bestOrder.join('|'), '→', bestDuration);
           }
           const finalWpStr = bestOrder.join('|');
           mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(finalWpStr)}`;
