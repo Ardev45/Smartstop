@@ -433,7 +433,7 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
   for (const perm of permutations(keywordIdxs)) {
     console.log(`[RC][${segment}] perm:`, perm.join('>'));
     // Beam state
-    let beam = [{ waypoints: [], duration: baseRoute.duration, polylineStr: baseRoute.polyline, picks: [], perStopIncrements: [], lastPickArDist: 0 }];
+    let beam = [{ waypoints: [], duration: baseRoute.duration, polylineStr: baseRoute.polyline, picks: [], perStopIncrements: [], lastPickArDist: 0, lastPickArDistBase: 0 }];
 
     for (let t = 0; t < perm.length; t++) {
       const kwIdx = perm[t];
@@ -475,9 +475,15 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
           const newDuration = metrics.duration;
           const inc = Math.max(0, newDuration - currentDuration);
           const candAr = projectAlongRouteMeters(currentPolyline, cand);
+          // Base-route projection to avoid backtracking relative to the original route
+          const candArBase = projectAlongRouteMeters(overviewPolyline, cand);
           // Enforce non-decreasing along-route distance to avoid backtracking within segment
           const MONO_TOL = Number(process.env.AR_MONO_TOLERANCE_M || 250);
           if (candAr + MONO_TOL < state.lastPickArDist) {
+            continue;
+          }
+          // Enforce monotonicity relative to the base route as well
+          if (candArBase + MONO_TOL < state.lastPickArDistBase) {
             continue;
           }
           const nextState = {
@@ -486,7 +492,8 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
             polylineStr: metrics.polylineStr,
             picks: [...state.picks, { kwIdx, cand, inc }],
             perStopIncrements: [...state.perStopIncrements, inc],
-            lastPickArDist: candAr
+            lastPickArDist: candAr,
+            lastPickArDistBase: candArBase
           };
           nextBeam.push(nextState);
         }
