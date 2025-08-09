@@ -377,27 +377,40 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
 
         // Fetch candidate lists per keyword in this segment across sampled points and merge
         const perKeywordPois = [];
+        const targetCap = Number(process.env.MAX_CANDIDATES_PER_KEYWORD || 8);
         for (const kw of group) {
           const keyword = kw.keyword;
           const minRating = kw.minRating !== undefined ? Number(kw.minRating) : null;
-          const allStops = [];
+          const collected = [];
+          const seenIds = new Set();
+          const seenCoords = new Set();
           for (const sp of samplePoints) {
             const radius = Number(process.env.SEGMENT_SEARCH_RADIUS_M || 30000);
-            const useRankByDistance = true;
+            const useRankByDistance = true; // closest first at this point
             const stops = await getStopsAlongRoute(sp, destinationCoords, keyword, radius, useRankByDistance);
-            allStops.push(...stops);
+            for (const poi of stops) {
+              if (typeof minRating === 'number' && !isNaN(minRating)) {
+                if (!(typeof poi.rating === 'number' && poi.rating >= minRating)) continue;
+              }
+              if (segmentName === 'end') {
+                const maxDistToDest = Number(process.env.END_SEGMENT_MAX_DEST_DIST_M || 2000);
+                if (getDistanceBetweenCoords(destinationCoords, poi.location) > maxDistToDest) continue;
+              }
+              const id = poi.place_id && String(poi.place_id);
+              const coordKey = `${poi.location.lat.toFixed(6)},${poi.location.lng.toFixed(6)}`;
+              if (id) {
+                if (seenIds.has(id)) continue;
+                seenIds.add(id);
+              } else {
+                if (seenCoords.has(coordKey)) continue;
+                seenCoords.add(coordKey);
+              }
+              collected.push(poi);
+              if (collected.length >= targetCap) break;
+            }
+            if (collected.length >= targetCap) break;
           }
-          let mergedStops = dedupePoisByPlaceIdAndCoords(allStops);
-          if (typeof minRating === 'number' && !isNaN(minRating)) {
-            mergedStops = filterByMinRating(mergedStops, minRating);
-          }
-          if (segmentName === 'end') {
-            // Strictly filter to POIs within 2km of the destination
-            const maxDistToDest = Number(process.env.END_SEGMENT_MAX_DEST_DIST_M || 2000);
-            mergedStops = mergedStops.filter(poi => getDistanceBetweenCoords(destinationCoords, poi.location) <= maxDistToDest);
-            console.log(`[END FINAL FILTER] remaining: ${mergedStops.length}`);
-          }
-          perKeywordPois.push(mergedStops);
+          perKeywordPois.push(collected);
         }
 
         // Compute optimal combo and intra-segment order (route-conditioned)
