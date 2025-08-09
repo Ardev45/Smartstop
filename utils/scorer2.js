@@ -303,17 +303,15 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
   async function routeMetrics(waypoints) {
     // Exclude at-destination waypoints
     const effective = waypoints.filter(p => !isAtDestination(p));
+    if (effective.length === 0) {
+      return { duration: baseRoute.duration, polylineStr: baseRoute.polyline };
+    }
     const key = effective.map(p => `${p.location.lat},${p.location.lng}`).join('|');
     if (routeCache.has(key)) return routeCache.get(key);
     try {
-      const resp = await axios.get('https://maps.googleapis.com/maps/api/directions/json', {
-        params: {
-          origin,
-          destination,
-          waypoints: key,
-          key: API_KEY
-        }
-      });
+      const params = { origin, destination, key: API_KEY };
+      if (key) params.waypoints = key;
+      const resp = await axios.get('https://maps.googleapis.com/maps/api/directions/json', { params });
       const data = resp.data;
       if (data.status !== 'OK') {
         const res = { duration: Number.MAX_SAFE_INTEGER, polylineStr: baseRoute.polyline };
@@ -430,7 +428,7 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
 
     if (beam.length === 0) continue;
     const bestState = beam[0];
-    if (bestState.duration < globalBestDuration) {
+    if (bestState.duration <= globalBestDuration) {
       globalBestDuration = bestState.duration;
       // Build outputs
       const selectedByKeywordIndex = new Array(coarseGroups.length).fill(null);
