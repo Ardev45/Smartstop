@@ -531,7 +531,8 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
       let totalDetourSeconds = 0;
       if (waypointsArr.length > 0) {
         const wpStr = waypointsArr.join('|');
-        mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent('optimize:true|' + wpStr)}`;
+        // Default: use provided order; may be updated below using optimized order
+        mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(wpStr)}`;
         try {
           const params = {
             origin: `${originCoords.lat},${originCoords.lng}`,
@@ -543,6 +544,13 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
           if (resp.data && resp.data.status === 'OK') {
             const duration = resp.data.routes[0].legs.reduce((s, l) => s + l.duration.value, 0);
             totalDetourSeconds = Math.max(0, duration - baseRoute.duration);
+            // Use Google's optimized order for the final web link
+            const wpOrder = Array.isArray(resp.data.routes[0].waypoint_order) ? resp.data.routes[0].waypoint_order : [];
+            if (wpOrder.length === waypointsArr.length) {
+              const orderedOptimized = wpOrder.map(i => waypointsArr[i]);
+              const orderedWpStr = orderedOptimized.join('|');
+              mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(orderedWpStr)}`;
+            }
           } else {
             // Fallback: keep previous approximation
             totalDetourSeconds = results.reduce((acc, r) => acc + (r.stop?.detourSeconds || 0), 0);
