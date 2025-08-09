@@ -447,12 +447,16 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
         });
 
         // Build ordered waypoints for this segment
-        combo.ordered.forEach(({ keywordIndex }) => {
-          const chosenStop = combo.selectedByKeywordIndex[keywordIndex];
-          if (!chosenStop.isAtDestination) {
-            orderedWaypoints.push(`${chosenStop.location.lat},${chosenStop.location.lng}`);
-          }
-        });
+        if (Array.isArray(combo.orderedWaypoints) && combo.orderedWaypoints.length > 0) {
+          orderedWaypoints.push(...combo.orderedWaypoints);
+        } else {
+          combo.ordered.forEach(({ keywordIndex }) => {
+            const chosenStop = combo.selectedByKeywordIndex[keywordIndex];
+            if (!chosenStop.isAtDestination) {
+              orderedWaypoints.push(`${chosenStop.location.lat},${chosenStop.location.lng}`);
+            }
+          });
+        }
       }
 
       // Assemble final results in the original keywords order

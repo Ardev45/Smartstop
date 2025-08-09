@@ -275,7 +275,6 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
         for (let i = 0; i < pts.length; i++) {
           const d = getDistanceMeters(poi.location.lat, poi.location.lng, pts[i].lat, pts[i].lng);
           if (d < minD) minD = d;
-          if (minD <= thresholdM) break;
         }
         return { poi, minD };
       })
@@ -382,12 +381,12 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
         const currentDuration = current.duration === Number.MAX_SAFE_INTEGER ? state.duration : current.duration;
         const currentPolyline = current.polylineStr || state.polylineStr;
 
-        // Route-conditioned proximity filter for the next keyword
-        let candidates = filterByPolylineProximity(currentPolyline, coarseGroups[kwIdx], SEGMENT_FILTER_DISTANCE_M);
-        if (candidates.length === 0) {
-          // fallback: take nearest by distance without threshold
+        // Route-conditioned filtering for the next keyword against current polyline and segment
+        let candidates = filterPoisBySegment(currentPolyline, coarseGroups[kwIdx], segment, SEGMENT_FILTER_DISTANCE_M);
+        if (!candidates || candidates.length === 0) {
+          // fallback: proximity to the full current polyline (no threshold), then cap
           candidates = rankAndCap(
-            coarseGroups[kwIdx].map(p => ({ ...p, _routeProximityM: getDistanceMeters(p.location.lat, p.location.lng, decodePolyline(currentPolyline)[0].lat, decodePolyline(currentPolyline)[0].lng) })),
+            filterByPolylineProximity(currentPolyline, coarseGroups[kwIdx], Number.MAX_SAFE_INTEGER),
             BEAM_WIDTH
           );
         } else {
@@ -400,7 +399,7 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
           if (!atDest) nextWaypoints.push(cand);
           const metrics = await routeMetrics(nextWaypoints);
           const newDuration = metrics.duration;
-          const inc = newDuration - currentDuration;
+          const inc = Math.max(0, newDuration - currentDuration);
           const nextState = {
             waypoints: nextWaypoints,
             duration: newDuration,
@@ -424,14 +423,20 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
       // Build outputs
       const selectedByKeywordIndex = new Array(coarseGroups.length).fill(null);
       const ordered = [];
+      const orderedWaypoints = [];
       for (let i = 0; i < bestState.picks.length; i++) {
         const { kwIdx, cand, inc } = bestState.picks[i];
-        selectedByKeywordIndex[kwIdx] = { ...cand, isAtDestination: isAtDestination(cand), detourSeconds: inc };
-        ordered.push({ keywordIndex: kwIdx, stop: { ...cand, isAtDestination: isAtDestination(cand), detourSeconds: inc } });
+        const stopOut = { ...cand, isAtDestination: isAtDestination(cand), detourSeconds: inc };
+        selectedByKeywordIndex[kwIdx] = stopOut;
+        ordered.push({ keywordIndex: kwIdx, stop: stopOut });
+        if (!stopOut.isAtDestination) {
+          orderedWaypoints.push(`${stopOut.location.lat},${stopOut.location.lng}`);
+        }
       }
       globalBest = {
         selectedByKeywordIndex,
         ordered,
+        orderedWaypoints,
         totalDetourSeconds: bestState.duration - baseRoute.duration
       };
     }
