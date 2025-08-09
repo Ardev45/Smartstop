@@ -548,8 +548,39 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
             const wpOrder = Array.isArray(resp.data.routes[0].waypoint_order) ? resp.data.routes[0].waypoint_order : [];
             if (wpOrder.length === waypointsArr.length) {
               const orderedOptimized = wpOrder.map(i => waypointsArr[i]);
-              const orderedWpStr = orderedOptimized.join('|');
+              // Enforce monotonic along-route order relative to base route to prevent backtracking
+              const routePoints = polyline.decode(baseRoute.polyline);
+              const arDists = orderedOptimized.map(wp => {
+                const [lat, lng] = wp.split(',').map(Number);
+                return getRouteDistanceToPOI(routePoints, { location: { lat, lng } });
+              });
+              const TOL = Number(process.env.FINAL_AR_MONO_TOLERANCE_M || 250);
+              let isMonotonic = true;
+              for (let i = 1; i < arDists.length; i++) {
+                if (arDists[i] + TOL < arDists[i - 1]) { isMonotonic = false; break; }
+              }
+              let finalOrdered = orderedOptimized;
+              if (!isMonotonic) {
+                const idxs = orderedOptimized.map((_, i) => i);
+                idxs.sort((a, b) => arDists[a] - arDists[b]);
+                finalOrdered = idxs.map(i => orderedOptimized[i]);
+              }
+              const orderedWpStr = finalOrdered.join('|');
               mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(orderedWpStr)}`;
+              // Recompute total detour for the final order
+              try {
+                const detParams = {
+                  origin: `${originCoords.lat},${originCoords.lng}`,
+                  destination: `${destinationCoords.lat},${destinationCoords.lng}`,
+                  waypoints: orderedWpStr,
+                  key: process.env.GOOGLE_MAPS_API_KEY
+                };
+                const detResp = await axios.get('https://maps.googleapis.com/maps/api/directions/json', { params: detParams });
+                if (detResp.data && detResp.data.status === 'OK') {
+                  const detDuration = detResp.data.routes[0].legs.reduce((s, l) => s + l.duration.value, 0);
+                  totalDetourSeconds = Math.max(0, detDuration - baseRoute.duration);
+                }
+              } catch (_) { /* keep previous totalDetourSeconds */ }
             }
           } else {
             // Fallback: keep previous approximation
