@@ -261,6 +261,8 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
   const AT_DEST_THRESHOLD_M = Number(process.env.AT_DEST_THRESHOLD_M || options.atDestThresholdM || 200);
   const MAX_CAND = Number(process.env.MAX_CANDIDATES_PER_KEYWORD || options.maxCandidatesPerKeyword || 6);
   const BEAM_WIDTH = Number(process.env.BEAM_WIDTH || options.beamWidth || 5);
+  const LOCAL_STEP_RADIUS_M = Number(process.env.LOCAL_STEP_RADIUS_M || options.localStepRadiusM || 3000);
+  const LOCAL_STEP_K = Number(process.env.LOCAL_STEP_K || options.localStepK || 10);
   const API_KEY = process.env.GOOGLE_MAPS_API_KEY;
 
   const [destLat, destLng] = destination.split(',').map(Number);
@@ -413,7 +415,26 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
 
         // Route-conditioned step candidates: nearest along current polyline, no strict segment gate
         const dynamicCap = Math.max(BEAM_WIDTH * 3, 10);
-        const candidates = pickStepCandidates(currentPolyline, coarseGroups[kwIdx], dynamicCap);
+        // Broad set
+        const broad = pickStepCandidates(currentPolyline, coarseGroups[kwIdx], dynamicCap);
+        // Local vicinity set (force-evaluate nearest around current path)
+        const local = rankAndCap(
+          filterByPolylineProximity(currentPolyline, coarseGroups[kwIdx], LOCAL_STEP_RADIUS_M),
+          LOCAL_STEP_K
+        );
+        // Merge unique by place_id/coords
+        const merged = [];
+        const seen = new Set();
+        for (const src of [local, broad]) {
+          for (const p of src) {
+            const key = (p.place_id ? `id:${p.place_id}` : `xy:${p.location.lat.toFixed(6)},${p.location.lng.toFixed(6)}`);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            merged.push(p);
+          }
+        }
+        const candidates = merged;
+        console.log(`[RC][${segment}] step ${t} candidates: local=${local.length}, broad=${broad.length}, merged=${candidates.length}`);
 
         for (const cand of candidates) {
           const nextWaypoints = [...state.waypoints];
