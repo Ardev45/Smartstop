@@ -532,7 +532,9 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
       if (waypointsArr.length > 0) {
         const wpStr = waypointsArr.join('|');
         // Default link in the given order
-        mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(wpStr)}`;
+        const originCoordStr = `${originCoords.lat},${originCoords.lng}`;
+        const destCoordStr = `${destinationCoords.lat},${destinationCoords.lng}`;
+        mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originCoordStr)}&destination=${encodeURIComponent(destCoordStr)}&waypoints=${encodeURIComponent(wpStr)}&travelmode=driving`;
         try {
           const LIMIT = Number(process.env.FINAL_PERMUTATION_LIMIT || 6);
           const coords = [...waypointsArr];
@@ -597,13 +599,17 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
             console.log('[FINAL-ORDER][best]', bestOrder.join('|'), '→', bestDuration);
           }
           const finalWpStr = bestOrder.join('|');
-          mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(finalWpStr)}`;
+          const originCoordStr = `${originCoords.lat},${originCoords.lng}`;
+          const destCoordStr = `${destinationCoords.lat},${destinationCoords.lng}`;
+          mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originCoordStr)}&destination=${encodeURIComponent(destCoordStr)}&waypoints=${encodeURIComponent(finalWpStr)}&travelmode=driving`;
           totalDetourSeconds = Math.max(0, bestDuration - baseRoute.duration);
         } catch (_) {
           totalDetourSeconds = results.reduce((acc, r) => acc + (r.stop?.detourSeconds || 0), 0);
         }
       } else {
-        mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
+        const originCoordStr = `${originCoords.lat},${originCoords.lng}`;
+        const destCoordStr = `${destinationCoords.lat},${destinationCoords.lng}`;
+        mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originCoordStr)}&destination=${encodeURIComponent(destCoordStr)}&travelmode=driving`;
         totalDetourSeconds = 0;
       }
       return res.json({ stops: results, totalDetourSeconds, mapsLink });
