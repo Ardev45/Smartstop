@@ -443,7 +443,47 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
           perKeywordPois.push(collected);
         }
 
-        // Compute optimal combo and intra-segment order (route-conditioned)
+        // End-segment fallback: if a keyword has zero candidates, expand destination radius stepwise until found
+        if (segmentName === 'end') {
+          for (let idxInGroup = 0; idxInGroup < perKeywordPois.length; idxInGroup++) {
+            if (perKeywordPois[idxInGroup] && perKeywordPois[idxInGroup].length > 0) continue;
+            const kw = group[idxInGroup];
+            const keyword = kw.keyword;
+            const minRating = kw.minRating !== undefined ? Number(kw.minRating) : null;
+            let radius = Number(process.env.END_SEGMENT_MAX_DEST_DIST_M || 2000);
+            const step = Number(process.env.END_SEGMENT_EXPAND_STEP_M || 20000);
+            const maxRadius = Number(process.env.END_SEGMENT_EXPAND_MAX_M || 200000);
+            const seenIds = new Set();
+            const seenCoords = new Set();
+            const collectedExp = [];
+            while (radius <= maxRadius && collectedExp.length === 0) {
+              // Use Text Search (useRankByDistance=false) so radius applies around destination
+              const stops = await getStopsAlongRoute(destinationCoords, destinationCoords, keyword, radius, false);
+              for (const poi of stops) {
+                if (typeof minRating === 'number' && !isNaN(minRating)) {
+                  if (!(typeof poi.rating === 'number' && poi.rating >= minRating)) continue;
+                }
+                const id = poi.place_id && String(poi.place_id);
+                const coordKey = `${poi.location.lat.toFixed(6)},${poi.location.lng.toFixed(6)}`;
+                if (id) {
+                  if (seenIds.has(id)) continue;
+                  seenIds.add(id);
+                } else {
+                  if (seenCoords.has(coordKey)) continue;
+                  seenCoords.add(coordKey);
+                }
+                collectedExp.push(poi);
+                if (collectedExp.length >= targetCap) break;
+              }
+              if (collectedExp.length === 0) radius += step;
+            }
+            if (process.env.DEBUG_FINAL_ORDER === 'true') {
+              console.log(`[RC][${segmentName}] expanded radius to ${radius}m for "${keyword}" → ${collectedExp.length} candidates`);
+            }
+            perKeywordPois[idxInGroup] = collectedExp;
+          }
+        }
+
         const combo = await findBestStopsComboRouteConditioned(
           `${originCoords.lat},${originCoords.lng}`,
           `${destinationCoords.lat},${destinationCoords.lng}`,
