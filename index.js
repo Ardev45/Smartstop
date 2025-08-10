@@ -601,8 +601,25 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
           const finalWpStr = bestOrder.join('|');
           const originCoordStr = `${originCoords.lat},${originCoords.lng}`;
           const destCoordStr = `${destinationCoords.lat},${destinationCoords.lng}`;
+          // Build orderedStops for debugging/clarity
+          const coordToName = new Map();
+          results.forEach(({ stop }) => {
+            if (!stop || !stop.location) return;
+            const key = `${stop.location.lat.toFixed(6)},${stop.location.lng.toFixed(6)}`;
+            coordToName.set(key, stop.name);
+          });
+          const orderedStops = bestOrder.map(c => {
+            const [lat, lng] = c.split(',').map(Number);
+            const key = `${lat.toFixed(6)},${lng.toFixed(6)}`;
+            return coordToName.get(key) || c;
+          });
+          if (process.env.DEBUG_FINAL_ORDER === 'true') {
+            console.log('[FINAL-ORDER][names]', orderedStops.join(' -> '));
+          }
           mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originCoordStr)}&destination=${encodeURIComponent(destCoordStr)}&waypoints=${encodeURIComponent(finalWpStr)}&travelmode=driving`;
           totalDetourSeconds = Math.max(0, bestDuration - baseRoute.duration);
+          // Attach orderedStops to response object via closure var for later return
+          req._orderedStops = orderedStops;
         } catch (_) {
           totalDetourSeconds = results.reduce((acc, r) => acc + (r.stop?.detourSeconds || 0), 0);
         }
@@ -612,7 +629,7 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
         mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originCoordStr)}&destination=${encodeURIComponent(destCoordStr)}&travelmode=driving`;
         totalDetourSeconds = 0;
       }
-      return res.json({ stops: results, totalDetourSeconds, mapsLink });
+      return res.json({ stops: results, orderedStops: req._orderedStops, totalDetourSeconds, mapsLink });
     } else {
       // ───────────── SYSTEM 1 LOGIC (short trips, ≤30km, origin-based) ─────────────
 
