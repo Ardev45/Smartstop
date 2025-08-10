@@ -310,12 +310,12 @@ function minutesSinceMidnight(date, tzOffsetMinutes) {
   return d.getHours() * 60 + d.getMinutes();
 }
 
-function isOpenAt(details, etaUtc, safetyMinutes = 5) {
+function isOpenAtWithTz(details, etaUtc, tzMinutes, safetyMinutes = 5) {
   if (!details) return true; // if no details, don't exclude
   if (details.business_status && details.business_status !== 'OPERATIONAL') return false;
   const oh = details.opening_hours;
   if (!oh || !Array.isArray(oh.periods)) return true;
-  const tz = typeof details.utc_offset_minutes === 'number' ? details.utc_offset_minutes : 0;
+  const tz = typeof tzMinutes === 'number' ? tzMinutes : 0;
   const day = new Date(etaUtc.getTime() + tz * 60 * 1000).getDay(); // 0..6
   const mins = minutesSinceMidnight(etaUtc, tz);
   // Look for a period where day/time falls into open-close interval
@@ -359,7 +359,16 @@ async function filterOpenCandidatesWithEta(originCoords, destinationCoords, base
         // quick reject when clearly closed now and ETA is near-now (e.g., System 1)
         if (!forceLocalTzMinutes || etaOffsetSec <= 1200) continue;
       }
-      if (!isOpenAt(details, eta)) continue;
+      // Determine tz minutes: prefer explicit override, otherwise details, otherwise Time Zone API
+      let tzMin = forceLocalTzMinutes;
+      if (tzMin === null || tzMin === undefined) {
+        tzMin = (details && typeof details.utc_offset_minutes === 'number') ? details.utc_offset_minutes : null;
+      }
+      if (tzMin === null) {
+        tzMin = await getTimezoneOffsetMinutes(poi.location.lat, poi.location.lng);
+      }
+      if (tzMin === null) tzMin = 0;
+      if (!isOpenAtWithTz(details, eta, tzMin)) continue;
       results.push(poi);
     } catch (_) {
       results.push(poi);
