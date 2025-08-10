@@ -378,6 +378,10 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
         // Fetch candidate lists per keyword in this segment across sampled points and merge
         const perKeywordPois = [];
         const targetCap = Number(process.env.MAX_CANDIDATES_PER_KEYWORD || 8);
+        // Dynamic end-of-trip distance allowance: if multiple keywords in 'end', allow a larger distance
+        const endStrictDist = Number(process.env.END_SEGMENT_MAX_DEST_DIST_M || 2000);
+        const endFlexDist = Number(process.env.END_SEGMENT_MAX_DEST_DIST_FLEX_M || 8000);
+        const endAllowedDist = segmentName === 'end' && group.length > 1 ? endFlexDist : endStrictDist;
         for (const kw of group) {
           const keyword = kw.keyword;
           const minRating = kw.minRating !== undefined ? Number(kw.minRating) : null;
@@ -395,8 +399,7 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
                 if (!(typeof poi.rating === 'number' && poi.rating >= minRating)) continue;
               }
               if (segmentName === 'end') {
-                const maxDistToDest = Number(process.env.END_SEGMENT_MAX_DEST_DIST_M || 2000);
-                if (getDistanceBetweenCoords(destinationCoords, poi.location) > maxDistToDest) continue;
+                if (getDistanceBetweenCoords(destinationCoords, poi.location) > endAllowedDist) continue;
               }
               const id = poi.place_id && String(poi.place_id);
               const coordKey = `${poi.location.lat.toFixed(6)},${poi.location.lng.toFixed(6)}`;
@@ -422,8 +425,7 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
                   if (!(typeof poi.rating === 'number' && poi.rating >= minRating)) continue;
                 }
                 if (segmentName === 'end') {
-                  const maxDistToDest = Number(process.env.END_SEGMENT_MAX_DEST_DIST_M || 2000);
-                  if (getDistanceBetweenCoords(destinationCoords, poi.location) > maxDistToDest) continue;
+                  if (getDistanceBetweenCoords(destinationCoords, poi.location) > endAllowedDist) continue;
                 }
                 const id = poi.place_id && String(poi.place_id);
                 const coordKey = `${poi.location.lat.toFixed(6)},${poi.location.lng.toFixed(6)}`;
