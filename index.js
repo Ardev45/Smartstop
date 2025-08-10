@@ -1,7 +1,7 @@
 const dotenv = require('dotenv');
 const express = require('express');
 const axios = require('axios');
-const { getCoordinates, getStopsAlongRoute, getPlaceDetails } = require('./services/places');
+const { getCoordinates, getStopsAlongRoute, getPlaceDetails, getTimezoneOffsetMinutes } = require('./services/places');
 const { getRoute } = require('./services/directions');
 const { findBestStop, findBestStopCombo } = require('./utils/scorer');
 const { findBestStopInSegmentByPolyline, findBestStopsComboInSegment, findBestStopsComboRouteConditioned } = require('./utils/scorer2');
@@ -345,7 +345,7 @@ function isOpenAt(details, etaUtc, safetyMinutes = 5) {
   return false;
 }
 
-async function filterOpenCandidatesWithEta(originCoords, destinationCoords, baseRoute, pois, etaOffsetSec) {
+async function filterOpenCandidatesWithEta(originCoords, destinationCoords, baseRoute, pois, etaOffsetSec, forceLocalTzMinutes = null) {
   if (!Array.isArray(pois) || pois.length === 0) return [];
   if (process.env.ENABLE_OPEN_FILTER !== 'true') return pois;
   const nowUtc = new Date();
@@ -355,6 +355,10 @@ async function filterOpenCandidatesWithEta(originCoords, destinationCoords, base
       // Estimate arriving at this POI: base ETA offset + small buffer for detour simulation
       const details = await getPlaceDetails(poi.place_id);
       const eta = new Date(nowUtc.getTime() + etaOffsetSec * 1000);
+      if (typeof poi.open_now === 'boolean' && poi.open_now === false) {
+        // quick reject when clearly closed now and ETA is near-now (e.g., System 1)
+        if (!forceLocalTzMinutes || etaOffsetSec <= 1200) continue;
+      }
       if (!isOpenAt(details, eta)) continue;
       results.push(poi);
     } catch (_) {
@@ -812,9 +816,12 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
         const minRating = kwObj.minRating !== undefined ? Number(kwObj.minRating) : null;
         let stops = await getStopsAlongRoute(originCoords, destinationCoords, keyword);
         stops = stops.filter(p => !p.business_status || p.business_status === 'OPERATIONAL');
-        // Filter by opening-hours using near-now ETA for System 1
+        // Determine origin local time offset to avoid device-time ambiguity
+        let originTzMin = await getTimezoneOffsetMinutes(originCoords.lat, originCoords.lng);
+        if (originTzMin === null) originTzMin = 0;
+        // Filter by opening-hours using near-now ETA for System 1 (origin local time)
         const etaOffset = Number(process.env.SYS1_ETA_OFFSET_S || 600);
-        stops = await filterOpenCandidatesWithEta(originCoords, destinationCoords, baseRoute, stops, etaOffset);
+        stops = await filterOpenCandidatesWithEta(originCoords, destinationCoords, baseRoute, stops, etaOffset, originTzMin);
         // Apply minRating filter if present
         if (typeof minRating === 'number' && !isNaN(minRating)) {
           stops.forEach(poi => {

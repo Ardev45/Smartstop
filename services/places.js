@@ -70,7 +70,8 @@ async function getStopsAlongRoute(originCoords, destinationCoords, keyword, radi
       },
       place_id: place.place_id,
       rating: typeof place.rating === 'number' ? place.rating : null,
-      business_status: place.business_status || null
+      business_status: place.business_status || null,
+      open_now: place.opening_hours && typeof place.opening_hours.open_now === 'boolean' ? place.opening_hours.open_now : null
     }));
     
 
@@ -113,10 +114,34 @@ async function getPlaceDetails(placeId) {
   }
 }
 
+// Time Zone API cache and fetcher
+const tzCache = new Map(); // key: lat.toFixed(3)+","+lng.toFixed(3)
+async function getTimezoneOffsetMinutes(lat, lng) {
+  const key = `${lat.toFixed(3)},${lng.toFixed(3)}`;
+  if (tzCache.has(key)) return tzCache.get(key);
+  try {
+    const resp = await axios.get('https://maps.googleapis.com/maps/api/timezone/json', {
+      params: {
+        location: `${lat},${lng}`,
+        timestamp: Math.floor(Date.now() / 1000),
+        key: API_KEY
+      }
+    });
+    if (resp.data.status !== 'OK') return null;
+    const offset = (resp.data.rawOffset || 0) + (resp.data.dstOffset || 0);
+    const minutes = Math.round(offset / 60);
+    tzCache.set(key, minutes);
+    return minutes;
+  } catch (_) {
+    return null;
+  }
+}
+
 module.exports = {
   getCoordinates,
   getStopsAlongRoute,
-  getPlaceDetails
+  getPlaceDetails,
+  getTimezoneOffsetMinutes
 };
 
 
