@@ -1,7 +1,7 @@
 const dotenv = require('dotenv');
 const express = require('express');
 const axios = require('axios');
-const { getCoordinates, getStopsAlongRoute } = require('./services/places');
+const { getCoordinates, getStopsAlongRoute, getPlaceDetails } = require('./services/places');
 const { getRoute } = require('./services/directions');
 const { findBestStop, findBestStopCombo } = require('./utils/scorer');
 const { findBestStopInSegmentByPolyline, findBestStopsComboInSegment, findBestStopsComboRouteConditioned } = require('./utils/scorer2');
@@ -302,6 +302,68 @@ function dedupePoisByPlaceIdAndCoords(pois) {
   return out;
 }
 
+// Opening-hours helpers
+function minutesSinceMidnight(date, tzOffsetMinutes) {
+  // date: JS Date in UTC; tzOffsetMinutes: minutes to add to UTC to get local time
+  const localMs = date.getTime() + (tzOffsetMinutes || 0) * 60 * 1000;
+  const d = new Date(localMs);
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+function isOpenAt(details, etaUtc, safetyMinutes = 5) {
+  if (!details) return true; // if no details, don't exclude
+  if (details.business_status && details.business_status !== 'OPERATIONAL') return false;
+  const oh = details.opening_hours;
+  if (!oh || !Array.isArray(oh.periods)) return true;
+  const tz = typeof details.utc_offset_minutes === 'number' ? details.utc_offset_minutes : 0;
+  const day = new Date(etaUtc.getTime() + tz * 60 * 1000).getDay(); // 0..6
+  const mins = minutesSinceMidnight(etaUtc, tz);
+  // Look for a period where day/time falls into open-close interval
+  // Google returns periods with open.day, open.time (HHMM), close.day/time possibly next day
+  for (const p of oh.periods) {
+    if (!p.open || !p.close || typeof p.open.time !== 'string' || typeof p.close.time !== 'string') continue;
+    const openDay = p.open.day; const closeDay = p.close.day;
+    const openMin = parseInt(p.open.time.slice(0,2)) * 60 + parseInt(p.open.time.slice(2,4));
+    const closeMin = parseInt(p.close.time.slice(0,2)) * 60 + parseInt(p.close.time.slice(2,4));
+    // Normalize to current day context
+    const sameDay = openDay === closeDay;
+    const wraps = !sameDay && ((closeDay + 7 - openDay) % 7) === 1 && closeMin <= openMin; // overnight
+    let inWindow = false;
+    if (openDay === day && sameDay) {
+      inWindow = mins >= (openMin) && mins <= (closeMin - safetyMinutes);
+    } else if (wraps) {
+      if (day === openDay) inWindow = mins >= openMin; // after open until midnight
+      else if (day === ((openDay + 1) % 7)) inWindow = mins <= (closeMin - safetyMinutes); // after midnight
+    } else if (openDay === day && !sameDay) {
+      // multi-day unusual schedule, be permissive
+      inWindow = mins >= openMin;
+    } else if (closeDay === day && !sameDay) {
+      inWindow = mins <= (closeMin - safetyMinutes);
+    }
+    if (inWindow) return true;
+  }
+  return false;
+}
+
+async function filterOpenCandidatesWithEta(originCoords, destinationCoords, baseRoute, pois, etaOffsetSec) {
+  if (!Array.isArray(pois) || pois.length === 0) return [];
+  if (process.env.ENABLE_OPEN_FILTER !== 'true') return pois;
+  const nowUtc = new Date();
+  const results = [];
+  for (const poi of pois) {
+    try {
+      // Estimate arriving at this POI: base ETA offset + small buffer for detour simulation
+      const details = await getPlaceDetails(poi.place_id);
+      const eta = new Date(nowUtc.getTime() + etaOffsetSec * 1000);
+      if (!isOpenAt(details, eta)) continue;
+      results.push(poi);
+    } catch (_) {
+      results.push(poi);
+    }
+  }
+  return results;
+}
+
 // ───────────── Main Smart-Stop endpoint ─────────────
 app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
   const contentType = req.headers['content-type'] || '';
@@ -442,7 +504,14 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
               if (collected.length >= targetCap) break;
             }
           }
-          perKeywordPois.push(collected);
+          // Apply opening-hours filter with rough ETA to segment point
+          // For 'start' segment, ETA is near-now; for 'end', ETA is near baseRoute duration; middle ~ half
+          let etaOffset = 0;
+          if (segmentName === 'start') etaOffset = Number(process.env.START_SEGMENT_ETA_OFFSET_S || 600);
+          else if (segmentName === 'middle') etaOffset = Number(process.env.MIDDLE_SEGMENT_ETA_OFFSET_S || Math.floor(baseRoute.duration/2));
+          else if (segmentName === 'end') etaOffset = Number(process.env.END_SEGMENT_ETA_OFFSET_S || baseRoute.duration - 600);
+          const openFiltered = await filterOpenCandidatesWithEta(originCoords, destinationCoords, baseRoute, collected, etaOffset);
+          perKeywordPois.push(openFiltered);
         }
 
         // End-segment fallback: if a keyword has zero candidates, expand destination radius stepwise until found
@@ -740,6 +809,9 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
         const keyword = kwObj.keyword || kwObj;
         const minRating = kwObj.minRating !== undefined ? Number(kwObj.minRating) : null;
         let stops = await getStopsAlongRoute(originCoords, destinationCoords, keyword);
+        // Filter by opening-hours using near-now ETA for System 1
+        const etaOffset = Number(process.env.SYS1_ETA_OFFSET_S || 600);
+        stops = await filterOpenCandidatesWithEta(originCoords, destinationCoords, baseRoute, stops, etaOffset);
         // Apply minRating filter if present
         if (typeof minRating === 'number' && !isNaN(minRating)) {
           stops.forEach(poi => {

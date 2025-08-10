@@ -82,9 +82,40 @@ async function getStopsAlongRoute(originCoords, destinationCoords, keyword, radi
   }
 }
 
+// Simple in-memory cache for place details
+const detailsCache = new Map();
+
+async function getPlaceDetails(placeId) {
+  if (!placeId) return null;
+  if (detailsCache.has(placeId)) return detailsCache.get(placeId);
+  try {
+    const resp = await axios.get('https://maps.googleapis.com/maps/api/place/details/json', {
+      params: {
+        place_id: placeId,
+        fields: 'business_status,opening_hours,utc_offset_minutes',
+        key: API_KEY
+      }
+    });
+    if (resp.data.status !== 'OK') {
+      return null;
+    }
+    const result = resp.data.result || {};
+    const out = {
+      business_status: result.business_status || null,
+      opening_hours: result.opening_hours || null,
+      utc_offset_minutes: typeof result.utc_offset_minutes === 'number' ? result.utc_offset_minutes : null
+    };
+    detailsCache.set(placeId, out);
+    return out;
+  } catch (_) {
+    return null;
+  }
+}
+
 module.exports = {
   getCoordinates,
-  getStopsAlongRoute
+  getStopsAlongRoute,
+  getPlaceDetails
 };
 
 
