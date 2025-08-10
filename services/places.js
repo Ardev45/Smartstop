@@ -69,7 +69,8 @@ async function getStopsAlongRoute(originCoords, destinationCoords, keyword, radi
         lng: place.geometry.location.lng
       },
       place_id: place.place_id,
-      rating: typeof place.rating === 'number' ? place.rating : null
+      rating: typeof place.rating === 'number' ? place.rating : null,
+      business_status: place.business_status || null
     }));
     
 

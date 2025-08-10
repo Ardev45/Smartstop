@@ -504,6 +504,8 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
               if (collected.length >= targetCap) break;
             }
           }
+          // Pre-filter by business status
+          collected = collected.filter(p => !p.business_status || p.business_status === 'OPERATIONAL');
           // Apply opening-hours filter with rough ETA to segment point
           // For 'start' segment, ETA is near-now; for 'end', ETA is near baseRoute duration; middle ~ half
           let etaOffset = 0;
@@ -809,6 +811,7 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
         const keyword = kwObj.keyword || kwObj;
         const minRating = kwObj.minRating !== undefined ? Number(kwObj.minRating) : null;
         let stops = await getStopsAlongRoute(originCoords, destinationCoords, keyword);
+        stops = stops.filter(p => !p.business_status || p.business_status === 'OPERATIONAL');
         // Filter by opening-hours using near-now ETA for System 1
         const etaOffset = Number(process.env.SYS1_ETA_OFFSET_S || 600);
         stops = await filterOpenCandidatesWithEta(originCoords, destinationCoords, baseRoute, stops, etaOffset);
