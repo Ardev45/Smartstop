@@ -530,11 +530,11 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
       let mapsLink;
       let totalDetourSeconds = 0;
       if (waypointsArr.length > 0) {
-        const wpStr = waypointsArr.join('|');
-        // Default link in the given order
+        // Default link in the given order (will be overwritten by best order below)
         const originCoordStr = `${originCoords.lat},${originCoords.lng}`;
         const destCoordStr = `${destinationCoords.lat},${destinationCoords.lng}`;
-        mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originCoordStr)}&destination=${encodeURIComponent(destCoordStr)}&waypoints=${encodeURIComponent(wpStr)}&travelmode=driving`;
+        const defaultWpStr = waypointsArr.join('|');
+        mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originCoordStr)}&destination=${encodeURIComponent(destCoordStr)}&waypoints=${encodeURIComponent(defaultWpStr)}&travelmode=driving`;
         try {
           const LIMIT = Number(process.env.FINAL_PERMUTATION_LIMIT || 6);
           const coords = [...waypointsArr];
@@ -585,7 +585,7 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
             const params = {
               origin: `${originCoords.lat},${originCoords.lng}`,
               destination: `${destinationCoords.lat},${destinationCoords.lng}`,
-              waypoints: `optimize:true|${wpStr}`,
+              waypoints: `optimize:true|${defaultWpStr}`,
               key: process.env.GOOGLE_MAPS_API_KEY
             };
             const resp = await axios.get('https://maps.googleapis.com/maps/api/directions/json', { params });
@@ -598,7 +598,22 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
           if (debugFinal) {
             console.log('[FINAL-ORDER][best]', bestOrder.join('|'), '→', bestDuration);
           }
-          const finalWpStr = bestOrder.join('|');
+          // Prefer place_id based waypoints when available to force exact places and order
+          const coordKeyToPlaceId = new Map();
+          results.forEach(({ stop }) => {
+            if (!stop || !stop.location) return;
+            const key = `${stop.location.lat.toFixed(6)},${stop.location.lng.toFixed(6)}`;
+            if (stop.place_id) coordKeyToPlaceId.set(key, stop.place_id);
+          });
+          const bestOrderPlaceIds = bestOrder.map(c => {
+            const [lat, lng] = c.split(',').map(Number);
+            const key = `${lat.toFixed(6)},${lng.toFixed(6)}`;
+            return coordKeyToPlaceId.get(key);
+          });
+          const allHavePlaceIds = bestOrderPlaceIds.every(id => typeof id === 'string' && id.length > 0);
+          const finalWpStr = allHavePlaceIds
+            ? bestOrderPlaceIds.map(id => `place_id:${id}`).join('|')
+            : bestOrder.join('|');
           const originCoordStr = `${originCoords.lat},${originCoords.lng}`;
           const destCoordStr = `${destinationCoords.lat},${destinationCoords.lng}`;
           // Build orderedStops for debugging/clarity
