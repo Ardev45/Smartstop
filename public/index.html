@@ -243,7 +243,7 @@
                 Lat/Lng: ${stop.location.lat}, ${stop.location.lng}<br>
                 Extra Time: ${Math.round(stop.detourSeconds / 60)} min<br><br>
                 ${!stop.isAtDestination ? `
-                  <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${stop.location.lat},${stop.location.lng}" target="_blank">
+                  <a href="${json.mapsLink}" target="_blank">
                     🗭 Open Route in Google Maps
                   </a><br>
                 ` : `
@@ -253,18 +253,13 @@
             `;
           });
 
-          const allWaypoints = json.stops
-            .filter(({ stop }) => !stop.isAtDestination)
-            .map(({ stop }) => `${stop.location.lat},${stop.location.lng}`)
-            .join('|');
-
-          const fallbackFullRouteLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}&waypoints=${encodeURIComponent(allWaypoints)}`;
-          const fullRouteLink = json.mapsLink || fallbackFullRouteLink;
+          const fullRouteLink = json.mapsLink;
           html += `
             <hr>
             <div class="route-summary">
               <strong>Optimized Route with All Stops:</strong><br>
               <a href="${fullRouteLink}" target="_blank">🗭 Open Full Route in Google Maps</a>
+              ${Array.isArray(json.orderedStops) && json.orderedStops.length ? `<div style="margin-top:8px;font-size:0.95rem;opacity:0.9;">Order: ${json.orderedStops.join(' → ')}</div>` : ''}
             </div>
           `;
           resultDiv.innerHTML = html;
