@@ -1,4 +1,6 @@
 const dotenv = require('dotenv');
+dotenv.config();
+
 const express = require('express');
 const axios = require('axios');
 const { getCoordinates, getStopsAlongRoute, getPlaceDetails, getTimezoneOffsetMinutes } = require('./services/places');
@@ -12,8 +14,23 @@ const rateLimit = require('express-rate-limit');
 const hpp = require('hpp');
 const { isDeviceAllowed, getRateLimitIdentity } = require('./auth/devices');
 const { execSync } = require('child_process');
+const { connectToDatabase } = require('./database/connection');
+const { generateToken, authenticateToken, optionalAuth } = require('./middleware/auth');
+const User = require('./models/User');
+const Trip = require('./models/Trip');
 
-dotenv.config();
+// Helper to calculate Haversine distance in meters
+function getDistanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371e3; // meters
+  const toRad = x => x * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
 
 const app = express();
 
@@ -72,6 +89,60 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
+// In-memory storage for trip history (in production, use a database)
+const tripHistory = [];
+
+// Store trip in history
+async function storeTripInHistory(tripData, userId = null) {
+  const trip = {
+    id: Date.now().toString(),
+    timestamp: new Date().toISOString(),
+    origin: tripData.origin,
+    destination: tripData.destination,
+    originCoords: tripData.originCoords,
+    destinationCoords: tripData.destinationCoords,
+    stops: tripData.stops,
+    orderedStops: tripData.orderedStops,
+    totalDetourSeconds: tripData.totalDetourSeconds,
+    system: tripData.system,
+    deviceId: tripData.deviceId,
+    mapsLink: tripData.mapsLink,
+    baseRouteDuration: tripData.baseRouteDuration,
+    keywords: tripData.keywords
+  };
+  
+  // If user is authenticated, save to database
+  if (userId) {
+    try {
+      const dbTrip = new Trip({
+        userId,
+        origin: tripData.origin,
+        destination: tripData.destination,
+        originCoords: tripData.originCoords,
+        destinationCoords: tripData.destinationCoords,
+        stops: tripData.stops,
+        system: tripData.system,
+        totalDuration: tripData.baseRouteDuration,
+        totalDetourSeconds: tripData.totalDetourSeconds,
+        deviceId: tripData.deviceId
+      });
+      await dbTrip.save();
+    } catch (error) {
+      console.error('Failed to save trip to database:', error);
+    }
+  }
+  
+  // Always store in memory for backward compatibility
+  tripHistory.unshift(trip); // Add to beginning
+  
+  // Keep only last 100 trips
+  if (tripHistory.length > 100) {
+    tripHistory.splice(100);
+  }
+  
+  return trip;
+}
+
 // Per-route stricter limiter for expensive endpoint
 const smartStopLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -95,10 +166,416 @@ if (!enableTestEndpoints) {
   app.use(['/test/geocode', '/test/google'], (_req, res) => res.status(404).send('Not found'));
 }
 
-// Serve static files when enabled
-if (process.env.ENABLE_STATIC === 'true') {
+// Serve static files (CSS, JS, images, etc.)
   app.use(express.static('public'));
-}
+
+// Proxy endpoint for Google Maps API (security)
+app.get('/api/maps/js', async (req, res) => {
+  try {
+    const response = await axios.get('https://maps.googleapis.com/maps/api/js', {
+      params: {
+        key: process.env.GOOGLE_MAPS_API_KEY,
+        libraries: 'places',
+        callback: 'initAutocomplete'
+      }
+    });
+    res.set('Content-Type', 'application/javascript');
+    res.send(response.data);
+  } catch (error) {
+    console.error('Error proxying Google Maps API:', error.message);
+    res.status(500).send('Error loading Google Maps API');
+  }
+});
+
+// Serve the main HTML page
+app.get('/', (req, res) => {
+  res.sendFile('index.html', { root: 'public' });
+});
+
+// Handle clean URLs without .html extensions
+app.get('/home', (req, res) => {
+  res.sendFile('index.html', { root: 'public' });
+});
+
+app.get('/about', (req, res) => {
+  res.sendFile('about.html', { root: 'public' });
+});
+
+app.get('/features', (req, res) => {
+  res.sendFile('features.html', { root: 'public' });
+});
+
+app.get('/privacy', (req, res) => {
+  res.sendFile('privacy.html', { root: 'public' });
+});
+
+app.get('/terms', (req, res) => {
+  res.sendFile('terms.html', { root: 'public' });
+});
+
+// Redirect .html requests to clean URLs
+app.get('/index.html', (req, res) => {
+  res.redirect(301, '/home');
+});
+
+app.get('/about.html', (req, res) => {
+  res.redirect(301, '/about');
+});
+
+app.get('/features.html', (req, res) => {
+  res.redirect(301, '/features');
+});
+
+app.get('/privacy.html', (req, res) => {
+  res.redirect(301, '/privacy');
+});
+
+app.get('/terms.html', (req, res) => {
+  res.redirect(301, '/terms');
+});
+
+// ───────────── Authentication Routes ─────────────
+
+// Register new user
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const { email, password, name } = req.body;
+
+    // Validation
+    if (!email || !password || !name) {
+      return res.status(400).json({ error: 'Email, password, and name are required' });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    }
+
+    // Check if user already exists
+    if (await User.emailExists(email)) {
+      return res.status(409).json({ error: 'User already exists' });
+    }
+
+    // Create new user
+    const user = new User({ email, password, name });
+    const userId = await user.save();
+
+    // Generate token
+    const token = generateToken(userId);
+
+    res.status(201).json({
+      message: 'User created successfully',
+      token,
+      user: { id: userId, email, name }
+    });
+  } catch (error) {
+    console.error('Registration error:', error);
+    res.status(500).json({ error: 'Registration failed' });
+  }
+});
+
+// Login user
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required' });
+    }
+
+    // Find user and validate password
+    const user = new User({ email, password });
+    const isValid = await user.validatePassword(password);
+    
+    if (!isValid) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    // Get user data
+    const userData = await User.findByEmail(email);
+    if (!userData) {
+      return res.status(401).json({ error: 'User not found' });
+    }
+
+    // Update last login
+    await User.updateLastLogin(email);
+
+    // Generate token
+    const token = generateToken(userData._id);
+
+    res.json({
+      message: 'Login successful',
+      token,
+      user: userData
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ error: 'Login failed' });
+  }
+});
+
+// Get current user profile
+app.get('/api/auth/profile', authenticateToken, async (req, res) => {
+  try {
+    res.json({ user: req.user });
+  } catch (error) {
+    console.error('Profile error:', error);
+    res.status(500).json({ error: 'Failed to get profile' });
+  }
+});
+
+// Test endpoint to debug authentication
+app.get('/api/auth/test', authenticateToken, async (req, res) => {
+  try {
+    res.json({ 
+      message: 'Authentication working!',
+      user: req.user,
+      userId: req.userId
+    });
+  } catch (error) {
+    console.error('Auth test error:', error);
+    res.status(500).json({ error: 'Auth test failed' });
+  }
+});
+
+// Get user account statistics
+app.get('/api/auth/statistics', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.userId;
+    const deviceId = req.headers['x-device-id'] || req.query.deviceId;
+    
+    // Get all trips for the user (both user-based and device-based)
+    const userTrips = await Trip.findByUserId(userId);
+    
+    // Get device-based trips if deviceId is provided
+    let deviceTrips = [];
+    if (deviceId) {
+      const db = await connectToDatabase();
+      const tripsCollection = db.collection('trips');
+      deviceTrips = await tripsCollection
+        .find({ deviceId, userId: { $exists: false } })
+        .sort({ timestamp: -1 })
+        .toArray();
+    }
+    
+    // Combine and deduplicate trips
+    const allTrips = [...userTrips];
+    deviceTrips.forEach(deviceTrip => {
+      if (!allTrips.find(trip => trip._id.toString() === deviceTrip._id.toString())) {
+        allTrips.push(deviceTrip);
+      }
+    });
+    
+    const trips = allTrips.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    
+    // Calculate statistics
+    const totalTrips = trips.length;
+    const totalDistance = trips.reduce((sum, trip) => sum + (trip.totalDistance || 0), 0);
+    const totalDuration = trips.reduce((sum, trip) => sum + (trip.totalDuration || 0), 0);
+    const totalDetour = trips.reduce((sum, trip) => sum + (trip.totalDetour || 0), 0);
+    
+    // Calculate time saved (detour time that was avoided)
+    const timeSaved = totalDetour;
+    
+    // Calculate average rating of all stops
+    const allStops = trips.flatMap(trip => trip.stops || []);
+    const ratedStops = allStops.filter(stop => stop.rating && stop.rating > 0);
+    const averageRating = ratedStops.length > 0 
+      ? (ratedStops.reduce((sum, stop) => sum + stop.rating, 0) / ratedStops.length).toFixed(1)
+      : 0;
+    
+    // Calculate most used stop types
+    const stopTypes = {};
+    allStops.forEach(stop => {
+      if (stop.types && Array.isArray(stop.types)) {
+        stop.types.forEach(type => {
+          stopTypes[type] = (stopTypes[type] || 0) + 1;
+        });
+      }
+    });
+    
+    const mostUsedStopType = Object.entries(stopTypes)
+      .sort(([,a], [,b]) => b - a)[0];
+    
+    // Calculate monthly stats
+    const monthlyStats = {};
+    trips.forEach(trip => {
+      const month = new Date(trip.createdAt).toISOString().slice(0, 7); // YYYY-MM
+      if (!monthlyStats[month]) {
+        monthlyStats[month] = { trips: 0, distance: 0, timeSaved: 0 };
+      }
+      monthlyStats[month].trips++;
+      monthlyStats[month].distance += trip.totalDistance || 0;
+      monthlyStats[month].timeSaved += trip.totalDetour || 0;
+    });
+    
+    // Get user's join date
+    const user = await User.findById(userId);
+    const memberSince = user.createdAt;
+    
+    const statistics = {
+      totalTrips,
+      totalDistance: Math.round(totalDistance / 1000 * 100) / 100, // Convert to km
+      totalDuration: Math.round(totalDuration / 60), // Convert to minutes
+      timeSaved: Math.round(timeSaved / 60), // Convert to minutes
+      averageRating: parseFloat(averageRating),
+      mostUsedStopType: mostUsedStopType ? mostUsedStopType[0] : null,
+      monthlyStats: Object.entries(monthlyStats)
+        .sort(([a], [b]) => b.localeCompare(a))
+        .slice(0, 6) // Last 6 months
+        .map(([month, stats]) => ({
+          month,
+          trips: stats.trips,
+          distance: Math.round(stats.distance / 1000 * 100) / 100,
+          timeSaved: Math.round(stats.timeSaved / 60)
+        })),
+      memberSince,
+      lastTripDate: trips.length > 0 ? trips[0].createdAt : null
+    };
+    
+    res.json(statistics);
+  } catch (error) {
+    console.error('Statistics error:', error);
+    res.status(500).json({ error: 'Failed to get statistics' });
+  }
+});
+
+// Get user activity feed
+app.get('/api/auth/activity', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.userId;
+    const deviceId = req.headers['x-device-id'] || req.query.deviceId;
+    const limit = parseInt(req.query.limit) || 10;
+    
+    // Get recent trips (both user-based and device-based)
+    const userTrips = await Trip.find({ userId }).sort({ createdAt: -1 }).limit(limit);
+    const deviceTrips = deviceId ? await Trip.find({ deviceId, userId: { $exists: false } }).sort({ createdAt: -1 }).limit(limit) : [];
+    
+    // Combine and deduplicate trips
+    const allTrips = [...userTrips];
+    deviceTrips.forEach(deviceTrip => {
+      if (!allTrips.find(trip => trip._id.toString() === deviceTrip._id.toString())) {
+        allTrips.push(deviceTrip);
+      }
+    });
+    
+    const trips = allTrips.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, limit);
+    
+    const activities = trips.map(trip => {
+      const origin = trip.origin || 'Unknown';
+      const destination = trip.destination || 'Unknown';
+      const stopCount = trip.stops ? trip.stops.length : 0;
+      
+      return {
+        id: trip._id,
+        type: 'trip_planned',
+        title: `Planned route from ${origin} to ${destination}`,
+        description: `${stopCount} stops planned`,
+        timestamp: trip.createdAt,
+        metadata: {
+          system: trip.system,
+          totalDistance: trip.totalDistance,
+          totalDuration: trip.totalDuration,
+          totalDetour: trip.totalDetour
+        }
+      };
+    });
+    
+    res.json({ activities });
+  } catch (error) {
+    console.error('Activity error:', error);
+    res.status(500).json({ error: 'Failed to get activity' });
+  }
+});
+
+// Update user profile
+app.put('/api/auth/profile', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.userId;
+    const { name, preferences } = req.body;
+    
+    const updateData = {};
+    if (name) updateData.name = name;
+    if (preferences) updateData.preferences = preferences;
+    
+    const user = await User.findByIdAndUpdate(
+      userId, 
+      updateData, 
+      { new: true, runValidators: true }
+    );
+    
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    
+    res.json({ 
+      message: 'Profile updated successfully',
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        preferences: user.preferences,
+        createdAt: user.createdAt
+      }
+    });
+  } catch (error) {
+    console.error('Profile update error:', error);
+    res.status(500).json({ error: 'Failed to update profile' });
+  }
+});
+
+// Migrate device-based trips to user-based trips
+app.post('/api/auth/migrate-trips', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.userId;
+    const deviceId = req.headers['x-device-id'] || req.body.deviceId;
+    
+    if (!deviceId) {
+      return res.status(400).json({ error: 'Device ID is required for migration' });
+    }
+    
+    // Find all device-based trips that don't have a userId
+    const deviceTrips = await Trip.find({ deviceId, userId: { $exists: false } });
+    
+    if (deviceTrips.length === 0) {
+      return res.json({ 
+        message: 'No trips to migrate',
+        migratedCount: 0 
+      });
+    }
+    
+    // Update all device trips to include the userId
+    const updateResult = await Trip.updateMany(
+      { deviceId, userId: { $exists: false } },
+      { $set: { userId } }
+    );
+    
+    res.json({ 
+      message: `Successfully migrated ${updateResult.modifiedCount} trips`,
+      migratedCount: updateResult.modifiedCount
+    });
+  } catch (error) {
+    console.error('Trip migration error:', error);
+    res.status(500).json({ error: 'Failed to migrate trips' });
+  }
+});
+
+// Update user preferences
+app.put('/api/auth/preferences', authenticateToken, async (req, res) => {
+  try {
+    const { preferences } = req.body;
+    
+    if (!preferences || typeof preferences !== 'object') {
+      return res.status(400).json({ error: 'Invalid preferences' });
+    }
+
+    await User.updatePreferences(req.user.email, preferences);
+    
+    res.json({ message: 'Preferences updated successfully' });
+  } catch (error) {
+    console.error('Preferences update error:', error);
+    res.status(500).json({ error: 'Failed to update preferences' });
+  }
+});
 
 // ───────────── Test endpoint ─────────────
 app.get('/test/geocode', async (req, res) => {
@@ -118,16 +595,27 @@ app.get('/test/geocode', async (req, res) => {
 // ───────────── Distance validation endpoint (for long route filters) ─────────────
 app.get('/validate-distance', requireDevice, async (req, res) => {
   const { origin, destination } = req.query;
+  console.log('Distance validation request:', { origin, destination, deviceId: req.headers['x-device-id'] });
   const isNonEmptyString = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 200;
   if (!isNonEmptyString(origin) || !isNonEmptyString(destination)) {
     return res.status(400).json({ error: 'Missing or invalid origin or destination' });
   }
 
   try {
-    const [originCoords, destinationCoords] = await Promise.all([
-      getCoordinates(origin),
-      getCoordinates(destination)
-    ]);
+    // Check if coordinates are provided in query params (from frontend)
+    let originCoords, destinationCoords;
+    
+    if (req.query.originLat && req.query.originLng) {
+      originCoords = { lat: parseFloat(req.query.originLat), lng: parseFloat(req.query.originLng) };
+    } else {
+      originCoords = await getCoordinates(origin);
+    }
+    
+    if (req.query.destLat && req.query.destLng) {
+      destinationCoords = { lat: parseFloat(req.query.destLat), lng: parseFloat(req.query.destLng) };
+    } else {
+      destinationCoords = await getCoordinates(destination);
+    }
     const distanceMeters = getDistanceBetweenCoords(originCoords, destinationCoords);
     res.json({ 
       distanceKm: distanceMeters / 1000, 
@@ -378,7 +866,8 @@ async function filterOpenCandidatesWithEta(originCoords, destinationCoords, base
 }
 
 // ───────────── Main Smart-Stop endpoint ─────────────
-app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
+app.post('/smart-stop', optionalAuth, smartStopLimiter, async (req, res) => {
+  console.log('Smart-stop request:', { deviceId: req.headers['x-device-id'], body: req.body });
   const contentType = req.headers['content-type'] || '';
   if (!contentType.includes('application/json')) {
     return res.status(415).json({ error: 'Unsupported Media Type. Use application/json.' });
@@ -756,7 +1245,26 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
         mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originCoordStr)}&destination=${encodeURIComponent(destCoordStr)}&travelmode=driving`;
         totalDetourSeconds = 0;
       }
-      return res.json({ stops: results, orderedStops: req._orderedStops, totalDetourSeconds, mapsLink });
+      const response = { stops: results, orderedStops: req._orderedStops, totalDetourSeconds, mapsLink };
+      
+      // Store trip in history
+      const tripData = {
+        origin,
+        destination,
+        originCoords,
+        destinationCoords,
+        stops: results,
+        orderedStops: req._orderedStops,
+        totalDetourSeconds,
+        system: 2,
+        deviceId: req.headers['x-device-id'],
+        mapsLink,
+        baseRouteDuration: baseRoute.duration,
+        keywords: normalizedKeywords
+      };
+      await storeTripInHistory(tripData, req.userId);
+      
+      return res.json(response);
     } else {
       // ───────────── SYSTEM 1 LOGIC (short trips, ≤30km, origin-based) ─────────────
 
@@ -805,17 +1313,38 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
           .filter(s => !s.isAtDestination)
           .map(s => `${s.location.lat},${s.location.lng}`)
           .join('|');
+        const originStr = originCoords ? `${originCoords.lat},${originCoords.lng}` : origin;
+        const destStr = destinationCoords ? `${destinationCoords.lat},${destinationCoords.lng}` : destination;
         const mapsLink = waypoints
-          ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(waypoints)}`
-          : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
-        return res.json({
+          ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originStr)}&destination=${encodeURIComponent(destStr)}&waypoints=${encodeURIComponent(waypoints)}`
+          : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originStr)}&destination=${encodeURIComponent(destStr)}`;
+        const response = {
           stops: [
             { keyword: normalizedKeywords[0].keyword || normalizedKeywords[0], stop: combo.stops[0] },
             { keyword: normalizedKeywords[1].keyword || normalizedKeywords[1], stop: combo.stops[1] }
           ],
           totalDetourSeconds: combo.totalDetourSeconds,
           mapsLink
-        });
+        };
+        
+        // Store trip in history
+        const tripData = {
+          origin,
+          destination,
+          originCoords,
+          destinationCoords,
+          stops: response.stops,
+          orderedStops: null,
+          totalDetourSeconds: combo.totalDetourSeconds,
+          system: 1,
+          deviceId: req.headers['x-device-id'],
+          mapsLink,
+          baseRouteDuration: baseRoute.duration,
+          keywords: normalizedKeywords
+        };
+        await storeTripInHistory(tripData, req.userId);
+        
+        return res.json(response);
       }
 
       // Fallback: single-keyword or >2-keyword logic
@@ -860,19 +1389,465 @@ app.post('/smart-stop', requireDevice, smartStopLimiter, async (req, res) => {
       if (results.length === 0) {
         return res.status(404).json({ message: 'No optimal stops found for any keyword' });
       }
-      const waypoints = results
+      
+      // Deduplicate stops at the same location (within 50m radius)
+      const deduplicatedResults = [];
+      const locationThreshold = 50; // meters
+      
+      for (const result of results) {
+        const { stop } = result;
+        const stopLocation = `${stop.location.lat},${stop.location.lng}`;
+        
+        // Check if we already have a stop at this location
+        const existingStop = deduplicatedResults.find(existing => {
+          const existingLocation = `${existing.stop.location.lat},${existing.stop.location.lng}`;
+          const distance = getDistanceMeters(
+            stop.location.lat, stop.location.lng,
+            existing.stop.location.lat, existing.stop.location.lng
+          );
+          return distance <= locationThreshold;
+        });
+        
+        if (existingStop) {
+          // Combine the keywords for stops at the same location
+          console.log(`🔄 Combining stops at same location: "${existingStop.keyword}" + "${result.keyword}"`);
+          existingStop.keyword = `${existingStop.keyword}, ${result.keyword}`;
+          existingStop.stop.name = `${existingStop.stop.name} (${result.stop.name})`;
+          
+          // Use the better detour time (lower is better)
+          if (result.stop.detourSeconds < existingStop.stop.detourSeconds) {
+            existingStop.stop.detourSeconds = result.stop.detourSeconds;
+            console.log(`📈 Updated detour time to ${result.stop.detourSeconds}s for combined stop`);
+          }
+        } else {
+          deduplicatedResults.push(result);
+        }
+      }
+      
+      console.log(`🎯 Deduplication: ${results.length} stops → ${deduplicatedResults.length} unique locations`);
+      
+      const waypoints = deduplicatedResults
         .filter(r => !r.stop.isAtDestination)
         .map(r => `${r.stop.location.lat},${r.stop.location.lng}`)
         .join('|');
+      const originStr = originCoords ? `${originCoords.lat},${originCoords.lng}` : origin;
+      const destStr = destinationCoords ? `${destinationCoords.lat},${destinationCoords.lng}` : destination;
       const mapsLink = waypoints
-        ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(waypoints)}`
-        : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
-      res.json({ stops: results, mapsLink });
+        ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originStr)}&destination=${encodeURIComponent(destStr)}&waypoints=${encodeURIComponent(waypoints)}`
+        : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originStr)}&destination=${encodeURIComponent(destStr)}`;
+      const totalDetourSeconds = deduplicatedResults.reduce((acc, r) => acc + (r.stop?.detourSeconds || 0), 0);
+      const response = { stops: deduplicatedResults, totalDetourSeconds, mapsLink };
+      
+      // Store trip in history
+      const tripData = {
+        origin,
+        destination,
+        originCoords,
+        destinationCoords,
+        stops: deduplicatedResults,
+        orderedStops: null,
+        totalDetourSeconds,
+        system: 1,
+        deviceId: req.headers['x-device-id'],
+        mapsLink,
+        baseRouteDuration: baseRoute.duration,
+        keywords: normalizedKeywords
+      };
+      await storeTripInHistory(tripData, req.userId);
+      
+      res.json(response);
     }
   } catch (err) {
     console.error('Smart stop error:', err);
-    const includeDetails = process.env.NODE_ENV !== 'production';
+    const includeDetails = true; // Temporarily enable details to debug
     res.status(500).json({ error: 'Failed to process smart stop', ...(includeDetails ? { details: err.message } : {}) });
+  }
+});
+
+// ───────────── Multi-Destination Smart-Stop endpoint ─────────────
+app.post('/smart-stop-multi', optionalAuth, smartStopLimiter, async (req, res) => {
+  console.log('Multi-destination smart-stop request:', { deviceId: req.headers['x-device-id'], body: req.body });
+  const contentType = req.headers['content-type'] || '';
+  if (!contentType.includes('application/json')) {
+    return res.status(415).json({ error: 'Unsupported Media Type. Use application/json.' });
+  }
+
+  const { destinations, keywords, system } = req.body;
+
+  // Input validation for multi-destination trips
+  const isNonEmptyString = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 200;
+  
+  // Validate destinations array
+  if (!Array.isArray(destinations) || destinations.length < 2 || destinations.length > 10) {
+    return res.status(400).json({ error: 'Destinations must be an array of 2-10 locations' });
+  }
+  
+  for (const dest of destinations) {
+    if (!isNonEmptyString(dest)) {
+      return res.status(400).json({ error: 'All destinations must be non-empty strings' });
+    }
+  }
+
+  // Validate keywords array (per segment)
+  if (!Array.isArray(keywords) || keywords.length === 0) {
+    return res.status(400).json({ error: 'Keywords array is required' });
+  }
+
+  // Validate keywords structure - should match number of segments
+  const numSegments = destinations.length - 1;
+  if (keywords.length !== numSegments) {
+    return res.status(400).json({ error: `Keywords array must have ${numSegments} elements (one per segment)` });
+  }
+
+  // Validate each segment's keywords
+  for (let i = 0; i < keywords.length; i++) {
+    const segmentKeywords = keywords[i];
+    if (!Array.isArray(segmentKeywords) || segmentKeywords.length === 0) {
+      return res.status(400).json({ error: `Segment ${i + 1} keywords must be a non-empty array` });
+    }
+    if (segmentKeywords.length > Number(process.env.MAX_KEYWORDS || 5)) {
+      return res.status(400).json({ error: `Segment ${i + 1} has too many keywords (max ${process.env.MAX_KEYWORDS || 5})` });
+    }
+    
+    // Validate keyword objects/strings
+    const normalizedSegmentKeywords = segmentKeywords.map(k => (typeof k === 'string' ? { keyword: k } : k));
+    for (const kw of normalizedSegmentKeywords) {
+      if (!isNonEmptyString(kw.keyword || '')) {
+        return res.status(400).json({ error: `Invalid keyword value in segment ${i + 1}` });
+      }
+      if (kw.minRating !== undefined) {
+        const n = Number(kw.minRating);
+        if (Number.isNaN(n) || n < 0 || n > 5) {
+          return res.status(400).json({ error: `minRating must be a number between 0 and 5 in segment ${i + 1}` });
+        }
+      }
+    }
+  }
+
+  try {
+    // Get coordinates for all destinations
+    console.log('📍 Getting coordinates for all destinations...');
+    const destinationCoords = [];
+    for (const dest of destinations) {
+      const coords = await getCoordinates(dest);
+      destinationCoords.push(coords);
+    }
+
+    // Process each segment independently
+    console.log(`🛣️ Processing ${numSegments} segments...`);
+    const segmentResults = [];
+    let totalBaseDuration = 0;
+    let totalDetourSeconds = 0;
+
+    for (let i = 0; i < numSegments; i++) {
+      const origin = destinations[i];
+      const destination = destinations[i + 1];
+      const originCoords = destinationCoords[i];
+      const destCoords = destinationCoords[i + 1];
+      const segmentKeywords = keywords[i];
+
+      console.log(`\n🔄 Processing segment ${i + 1}: ${origin} → ${destination}`);
+
+      // Get base route for this segment
+      const baseRoute = await getRoute(
+        `${originCoords.lat},${originCoords.lng}`,
+        `${destCoords.lat},${destCoords.lng}`
+      );
+      totalBaseDuration += baseRoute.duration;
+
+      // Process keywords for this segment (same logic as single-destination)
+      const normalizedKeywords = segmentKeywords.map(k => (typeof k === 'string' ? { keyword: k } : k));
+      const segmentStops = [];
+
+      for (const kwObj of normalizedKeywords) {
+        const keyword = kwObj.keyword || kwObj;
+        const minRating = kwObj.minRating !== undefined ? Number(kwObj.minRating) : null;
+        
+        let stops = await getStopsAlongRoute(originCoords, destCoords, keyword);
+        stops = stops.filter(p => !p.business_status || p.business_status === 'OPERATIONAL');
+        
+        // Apply opening hours filter
+        let originTzMin = await getTimezoneOffsetMinutes(originCoords.lat, originCoords.lng);
+        if (originTzMin === null) originTzMin = 0;
+        const etaOffset = Number(process.env.SYS1_ETA_OFFSET_S || 600);
+        stops = await filterOpenCandidatesWithEta(originCoords, destCoords, baseRoute, stops, etaOffset, originTzMin);
+        
+        // Apply rating filter
+        if (typeof minRating === 'number' && !isNaN(minRating)) {
+          stops = stops.filter(poi => typeof poi.rating === 'number' && poi.rating >= minRating);
+        }
+        
+        if (!stops.length) {
+          console.warn(`⚠️ No stops found for keyword "${keyword}" in segment ${i + 1}`);
+          continue;
+        }
+
+        const best = await findBestStop(
+          `${originCoords.lat},${originCoords.lng}`,
+          `${destCoords.lat},${destCoords.lng}`,
+          baseRoute,
+          stops
+        );
+
+        if (best) {
+          segmentStops.push({ keyword, stop: best });
+        }
+      }
+
+      // Deduplicate stops within this segment
+      const deduplicatedSegmentStops = [];
+      const locationThreshold = 50; // meters
+      
+      for (const result of segmentStops) {
+        const { stop } = result;
+        
+        const existingStop = deduplicatedSegmentStops.find(existing => {
+          const distance = getDistanceMeters(
+            stop.location.lat, stop.location.lng,
+            existing.stop.location.lat, existing.stop.location.lng
+          );
+          return distance <= locationThreshold;
+        });
+        
+        if (existingStop) {
+          console.log(`🔄 Combining stops in segment ${i + 1}: "${existingStop.keyword}" + "${result.keyword}"`);
+          existingStop.keyword = `${existingStop.keyword}, ${result.keyword}`;
+          existingStop.stop.name = `${existingStop.stop.name} (${result.stop.name})`;
+          
+          if (result.stop.detourSeconds < existingStop.stop.detourSeconds) {
+            existingStop.stop.detourSeconds = result.stop.detourSeconds;
+          }
+        } else {
+          deduplicatedSegmentStops.push(result);
+        }
+      }
+
+      const segmentDetour = deduplicatedSegmentStops.reduce((acc, r) => acc + (r.stop?.detourSeconds || 0), 0);
+      totalDetourSeconds += segmentDetour;
+
+      segmentResults.push({
+        segmentIndex: i,
+        origin,
+        destination,
+        originCoords,
+        destinationCoords,
+        baseRoute,
+        stops: deduplicatedSegmentStops,
+        segmentDetourSeconds: segmentDetour
+      });
+
+      console.log(`✅ Segment ${i + 1} complete: ${deduplicatedSegmentStops.length} stops, ${Math.round(segmentDetour / 60)}min detour`);
+    }
+
+    // Construct final optimized route
+    console.log('\n🔗 Constructing final multi-destination route...');
+    const finalWaypoints = [];
+    const allStops = [];
+
+    for (const segment of segmentResults) {
+      // Add stops for this segment (excluding those at destination)
+      const segmentWaypoints = segment.stops
+        .filter(r => !r.stop.isAtDestination)
+        .map(r => `${r.stop.location.lat},${r.stop.location.lng}`);
+      
+      finalWaypoints.push(...segmentWaypoints);
+      allStops.push(...segment.stops.map(s => ({
+        ...s,
+        segmentIndex: segment.segmentIndex,
+        segmentOrigin: segment.origin,
+        segmentDestination: segment.destination
+      })));
+    }
+
+    // Create Google Maps link for the complete route
+    const originStr = `${destinationCoords[0].lat},${destinationCoords[0].lng}`;
+    const destStr = `${destinationCoords[destinationCoords.length - 1].lat},${destinationCoords[destinationCoords.length - 1].lng}`;
+    const waypointsStr = finalWaypoints.join('|');
+    
+    const mapsLink = waypointsStr
+      ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originStr)}&destination=${encodeURIComponent(destStr)}&waypoints=${encodeURIComponent(waypointsStr)}`
+      : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originStr)}&destination=${encodeURIComponent(destStr)}`;
+
+    const response = {
+      destinations,
+      destinationCoords,
+      segments: segmentResults,
+      allStops,
+      totalBaseDuration,
+      totalDetourSeconds,
+      mapsLink,
+      summary: {
+        totalSegments: numSegments,
+        totalStops: allStops.length,
+        totalDuration: totalBaseDuration + totalDetourSeconds,
+        totalDetourMinutes: Math.round(totalDetourSeconds / 60)
+      }
+    };
+
+    // Store trip in history
+    const tripData = {
+      destinations,
+      destinationCoords,
+      stops: allStops,
+      orderedStops: null,
+      totalDetourSeconds,
+      system: system || 1,
+      deviceId: req.headers['x-device-id'],
+      mapsLink,
+      baseRouteDuration: totalBaseDuration,
+      keywords,
+      isMultiDestination: true
+    };
+    await storeTripInHistory(tripData, req.userId);
+
+    console.log(`🎯 Multi-destination trip complete: ${allStops.length} total stops, ${Math.round(totalDetourSeconds / 60)}min total detour`);
+    res.json(response);
+
+  } catch (err) {
+    console.error('Multi-destination smart stop error:', err);
+    const includeDetails = true; // Temporarily enable details to debug
+    res.status(500).json({ error: 'Failed to process multi-destination smart stop', ...(includeDetails ? { details: err.message } : {}) });
+  }
+});
+
+// ───────────── History API endpoints ─────────────
+
+// Get trip history for a user (authenticated) or device (fallback)
+app.get('/history', optionalAuth, async (req, res) => {
+  try {
+    let trips = [];
+    
+    if (req.user) {
+      // User is authenticated - get trips from database
+      trips = await Trip.findByUserId(req.userId);
+    } else {
+      // Fallback to device-based history
+      const deviceId = req.headers['x-device-id'];
+      if (deviceId) {
+        const db = await connectToDatabase();
+        const tripsCollection = db.collection('trips');
+        trips = await tripsCollection
+          .find({ deviceId })
+          .sort({ timestamp: -1 })
+          .limit(50)
+          .toArray();
+      }
+    }
+    
+    res.json({ trips });
+  } catch (err) {
+    console.error('History fetch error:', err);
+    res.status(500).json({ error: 'Failed to fetch trip history' });
+  }
+});
+
+// Get trip statistics for a user
+app.get('/history/stats', authenticateToken, async (req, res) => {
+  try {
+    const stats = await Trip.getStats(req.userId);
+    
+    // Calculate additional stats
+    const totalDistance = stats.totalTrips * 10; // Rough estimate - you might want to calculate this properly
+    const totalTime = stats.totalTrips * 30; // Rough estimate in minutes
+    
+    res.json({
+      totalTrips: stats.totalTrips,
+      totalDistance: totalDistance,
+      totalTime: totalTime,
+      avgDetour: Math.round(stats.avgDetourMinutes || 0)
+    });
+  } catch (err) {
+    console.error('History stats error:', err);
+    res.status(500).json({ error: 'Failed to fetch trip statistics' });
+  }
+});
+
+// Get specific trip details
+app.get('/history/:tripId', optionalAuth, async (req, res) => {
+  try {
+    const { tripId } = req.params;
+    const deviceId = req.headers['x-device-id'];
+    
+    let trip;
+    if (req.user) {
+      // User is authenticated - get trip from database
+      trip = await Trip.findById(tripId);
+      // Verify the trip belongs to the user
+      if (trip && trip.userId !== req.userId) {
+        trip = null;
+      }
+    } else {
+      // Fallback to device-based history
+      const db = await connectToDatabase();
+      const tripsCollection = db.collection('trips');
+      const ObjectId = require('mongodb').ObjectId;
+      trip = await tripsCollection.findOne({ 
+        _id: new ObjectId(tripId), 
+        deviceId 
+      });
+    }
+    
+    if (!trip) {
+      return res.status(404).json({ error: 'Trip not found' });
+    }
+    
+    res.json({ trip });
+  } catch (err) {
+    console.error('Trip details fetch error:', err);
+    res.status(500).json({ error: 'Failed to fetch trip details' });
+  }
+});
+
+// Delete a trip from history
+app.delete('/history/:tripId', optionalAuth, async (req, res) => {
+  try {
+    const { tripId } = req.params;
+    const deviceId = req.headers['x-device-id'];
+    
+    let deleted;
+    if (req.user) {
+      // User is authenticated - delete from database
+      deleted = await Trip.deleteById(tripId, req.userId);
+    } else {
+      // Fallback to device-based deletion
+      const db = await connectToDatabase();
+      const tripsCollection = db.collection('trips');
+      const ObjectId = require('mongodb').ObjectId;
+      const result = await tripsCollection.deleteOne({ 
+        _id: new ObjectId(tripId), 
+        deviceId 
+      });
+      deleted = result.deletedCount > 0;
+    }
+    
+    if (!deleted) {
+      return res.status(404).json({ error: 'Trip not found' });
+    }
+    
+    res.json({ message: 'Trip deleted successfully' });
+  } catch (err) {
+    console.error('Trip deletion error:', err);
+    res.status(500).json({ error: 'Failed to delete trip' });
+  }
+});
+
+// Clear all history for a device
+app.delete('/history', optionalAuth, async (req, res) => {
+  try {
+    const deviceId = req.headers['x-device-id'];
+    
+    if (req.user) {
+      // User is authenticated - delete all user trips from database
+      await Trip.deleteMany({ userId: req.userId });
+    } else {
+      // Fallback to device-based deletion
+      await Trip.deleteMany({ deviceId });
+    }
+    
+    res.json({ message: 'All trips deleted successfully' });
+  } catch (err) {
+    console.error('History clear error:', err);
+    res.status(500).json({ error: 'Failed to clear trip history' });
   }
 });
 
@@ -893,10 +1868,30 @@ app.get('/test/google', requireDevice, async (_req, res) => {
 app.get('/healthz', (_req, res) => res.status(200).json({ status: 'ok', version: APP_VERSION }));
 
 // ───────────── Start server ─────────────
-const PORT = process.env.PORT || 8080; // Prefer env PORT
+const PORT = process.env.PORT || 3000; // Prefer env PORT
+
+// Initialize database connection and start server
+async function startServer() {
+  try {
+    // Try to connect to database, but don't fail if it doesn't work
+    try {
+      await connectToDatabase();
+      console.log(`🔐 Authentication: Enabled with database`);
+    } catch (dbError) {
+      console.warn('⚠️ Database connection failed, running without authentication:', dbError.message);
+      console.log(`🔐 Authentication: Disabled (database unavailable)`);
+    }
+    
 app.listen(PORT, () => {
   console.log(`✅ Server running on http://localhost:${PORT}`);
   console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`🔧 Port: ${PORT}`);
   console.log(`🧩 Version: ${APP_VERSION}`);
 });
+  } catch (error) {
+    console.error('❌ Failed to start server:', error);
+    process.exit(1);
+  }
+}
+
+startServer();

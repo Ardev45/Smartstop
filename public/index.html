@@ -3,51 +3,659 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Smart Stop Assistant</title>
-  <link rel="stylesheet" href="styles/styles.css">
+  <title>Smart Stop Assistant - Route Optimization Platform</title>
+  <link rel="stylesheet" href="styles/styles.css?v=20250928">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body>
-  <h1>Smart Stop Assistant</h1>
-  <form id="smartstop-form">
-    <label>Origin:
-      <input type="text" id="origin" placeholder="e.g. bd Moscova 5, Chisinau" required />
-    </label>
+<body class="main-app">
+  <!-- Header -->
+  <header class="header">
+    <div class="container">
+      <div class="header-content">
+        <div class="logo">
+          <i class="fas fa-route"></i>
+          <span>Smart Stop</span>
+        </div>
+        <nav class="nav">
+          <a href="#home" class="nav-link active" data-page="home">
+            <i class="fas fa-home"></i>
+            <span>Home</span>
+          </a>
+          <a href="#history" class="nav-link" data-page="history">
+            <i class="fas fa-history"></i>
+            <span>History</span>
+          </a>
+          <a href="#account" class="nav-link" data-page="account">
+            <i class="fas fa-user"></i>
+            <span>Account</span>
+          </a>
+          <a href="#settings" class="nav-link" data-page="settings">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+          </a>
+        </nav>
+        <div class="header-actions">
+          <button class="theme-toggle" id="themeToggle">
+            <i class="fas fa-moon"></i>
+          </button>
+          <div class="user-menu">
+            <button class="user-avatar" id="userMenuToggle">
+              <i class="fas fa-user-circle"></i>
+            </button>
+            <div class="user-dropdown" id="userDropdown">
+              <div id="userInfo" style="display: none;">
+                <div class="user-info">
+                  <span id="userName"></span>
+                  <span id="userEmail"></span>
+                </div>
+                <hr>
+                <a href="#account" onclick="showPage('account')"><i class="fas fa-user"></i> Account</a>
+                <a href="#settings" onclick="showPage('settings')"><i class="fas fa-cog"></i> Settings</a>
+                <hr>
+                <a href="#logout" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+              </div>
+              <div id="authButtons" style="display: none;">
+                <a href="#login" id="loginBtn"><i class="fas fa-sign-in-alt"></i> Login</a>
+                <a href="#register" id="registerBtn"><i class="fas fa-user-plus"></i> Register</a>
+              </div>
+            </div>
+          </div>
+          <button class="mobile-menu-toggle" id="mobileMenuToggle">
+            <i class="fas fa-bars"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
 
-    <label>Destination:
-      <input type="text" id="destination" placeholder="e.g. Iasi or Mircea cel Bătrân 25" required />
-    </label>
+  <!-- Main Content -->
+  <main class="main">
+    <div class="container">
+      <!-- Home Page -->
+      <div id="home-page" class="page active">
+        <div class="hero">
+          <h1>Smart Route Planning</h1>
+          <p>Find the best stops along your journey with intelligent optimization</p>
+        </div>
 
-    <label>Stop Type / Brand:</label>
+        <div class="route-planner">
+          <form id="smartstop-form" class="route-form">
+            <div class="form-section">
+              <h2>Plan Your Route</h2>
+              
+              <div class="trip-mode-toggle">
+                <label class="toggle-switch">
+                  <input type="checkbox" id="multiDestinationToggle" onchange="toggleTripMode()">
+                  <span class="slider"></span>
+    </label>
+                <span class="toggle-label">Multi-Destination Trip</span>
+              </div>
+              
+              <div class="location-status" id="location-status">
+                <i class="fas fa-map-marker-alt"></i>
+                <span>Loading location...</span>
+              </div>
+              
+              <div class="input-group">
+                <label for="origin">
+                  <i class="fas fa-map-marker-alt"></i>
+                  Starting Point
+    </label>
+                <div class="input-with-button">
+                  <input type="text" id="origin" placeholder="Search for address or business (e.g. McDonald's, Shell Station)" required />
+                  <button type="button" id="useMyLocationBtn" class="location-btn" onclick="useMyLocation()" title="Use my current location">
+                    <i class="fas fa-crosshairs"></i>
+                  </button>
+                  <button type="button" id="clearLocationBtn" class="clear-btn" onclick="clearMyLocation()" title="Clear my location" style="display: none;">
+                    <i class="fas fa-times"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="input-group" id="singleDestinationGroup">
+                <label for="destination">
+                  <i class="fas fa-flag-checkered"></i>
+                  Destination
+                </label>
+                <input type="text" id="destination" name="destination" placeholder="Search for address or business (e.g. Airport, Hotel)" required />
+              </div>
+
+              <div class="input-group" id="multiDestinationGroup" style="display: none;">
+                <label for="destinations">
+                  <i class="fas fa-route"></i>
+                  <span id="destination-label">Destinations</span>
+                </label>
+                <div id="destinations-container">
+                  <div class="destination-field">
+                    <input type="text" class="destination-input" name="destination-1" placeholder="Destination 1" />
+                    <div class="destination-actions">
+                      <button type="button" class="btn-icon add-btn" onclick="addDestination()" title="Add destination">
+                        <i class="fas fa-plus"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="destination-field">
+                    <input type="text" class="destination-input" name="destination-2" placeholder="Destination 2" />
+                    <div class="destination-actions">
+                      <button type="button" class="btn-icon remove-btn" onclick="removeDestination(this)" title="Remove destination">
+                        <i class="fas fa-times"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <h3>Add Stops</h3>
     <div id="stop-container">
       <div class="stop-field">
-        <input type="text" name="keyword" class="stop-keyword" placeholder="e.g. mcdonalds, rompetrol, sushi" required />
-        <select class="stop-preference" style="display: none;">
+                  <div class="stop-input-group">
+                    <input type="text" name="keyword" class="stop-keyword" placeholder="e.g. McDonald's, Shell, Coffee shop" required />
+                    <div class="stop-actions">
+                      <button type="button" class="btn-icon add-btn" onclick="addStopField(this)" title="Add stop">
+                        <i class="fas fa-plus"></i>
+                      </button>
+                    </div>
+                  </div>
+                  
+                  <div class="stop-options">
+                    <div class="preference-select" style="display: none;">
+                      <label>Stop Timing:</label>
+                      <select class="stop-preference">
           <option value="start">Beginning of trip</option>
           <option value="middle">Middle of trip</option>
           <option value="end">End of trip</option>
         </select>
-        <button type="button" class="add-btn" onclick="addStopField()">➕</button>
-        <div class="rating-filter" style="display:block; margin-top: 0.5rem;">
-          <button type="button" class="rating-toggle-btn" onclick="toggleRatingFilter(this)"><em>Filter by rating</em></button>
-          <select class="min-rating" style="display: none; margin-left: 0.5rem;">
+                    </div>
+                    
+                    <div class="rating-filter">
+                      <button type="button" class="rating-toggle-btn" onclick="toggleRatingFilter(this)">
+                        <i class="fas fa-star"></i>
+                        <span>Filter by rating</span>
+                      </button>
+                      <select class="min-rating" style="display: none;">
             <option value="1">⭐ 1 star</option>
             <option value="2">⭐⭐ 2 stars</option>
             <option value="3">⭐⭐⭐ 3 stars</option>
             <option value="4">⭐⭐⭐⭐ 4 stars</option>
             <option value="5">⭐⭐⭐⭐⭐ 5 stars</option>
           </select>
+                    </div>
+                  </div>
         </div>
       </div>
     </div>
 
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-large">
+                <i class="fas fa-search"></i>
+                Find Smart Stops
+              </button>
+            </div>
+          </form>
 
+          <div id="result" class="results-container"></div>
+        </div>
+      </div>
 
-    <button type="submit">Find Smart Stop</button>
+      <!-- History Page -->
+      <div id="history-page" class="page">
+        <div class="page-header">
+          <h1>Trip History</h1>
+          <p>View and manage your previous route plans</p>
+        </div>
+        
+        <!-- Non-logged-in state -->
+        <div id="historyNotLoggedIn" class="not-logged-in-state" style="display: none;">
+          <div class="not-logged-in-overlay">
+            <div class="not-logged-in-content">
+              <div class="not-logged-in-icon">
+                <i class="fas fa-history"></i>
+              </div>
+              <h2>Sign In to View History</h2>
+              <p>Create an account to save and view your trip history, track your routes, and access your personalized statistics.</p>
+              <div class="not-logged-in-actions">
+                <button class="btn btn-primary" onclick="showLoginModal()">
+                  <i class="fas fa-sign-in-alt"></i> Sign In
+                </button>
+                <button class="btn btn-outline" onclick="showRegisterModal()">
+                  <i class="fas fa-user-plus"></i> Create Account
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="history-filters">
+          <div class="filter-group">
+            <label>Filter by date:</label>
+            <select id="dateFilter">
+              <option value="all">All time</option>
+              <option value="today">Today</option>
+              <option value="week">This week</option>
+              <option value="month">This month</option>
+              <option value="year">This year</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>System used:</label>
+            <select id="systemFilter">
+              <option value="all">All systems</option>
+              <option value="1">System 1 (Short trips)</option>
+              <option value="2">System 2 (Long trips)</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>Search routes:</label>
+            <input type="text" id="searchRoutes" placeholder="Search by origin or destination...">
+          </div>
+          <div class="filter-actions">
+            <button id="clearAllHistory" class="btn btn-danger">Clear All</button>
+            <button id="refreshHistory" class="btn btn-primary">Refresh</button>
+          </div>
+        </div>
+
+        <div id="historyLoading" class="loading-state">
+          <div class="spinner"></div>
+          <p>Loading trip history...</p>
+        </div>
+        
+        <div id="historyEmpty" class="empty-state" style="display: none;">
+          <div class="empty-icon">📝</div>
+          <h3>No trips yet</h3>
+          <p>Your route planning history will appear here</p>
+          <button onclick="showPage('home')" class="btn btn-primary">Plan Your First Trip</button>
+        </div>
+
+        <div id="historyList" class="history-list">
+          <!-- Trip history items will be dynamically loaded here -->
+        </div>
+      </div>
+      
+      <!-- Trip Details Modal -->
+      <div id="tripDetailsModal" class="modal" style="display: none;">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 id="tripDetailsTitle">Trip Details</h2>
+            <button class="modal-close" onclick="closeTripDetails()">&times;</button>
+          </div>
+          <div class="modal-body">
+            <div id="tripDetailsContent">
+              <!-- Trip details will be loaded here -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Login Modal -->
+      <div id="loginModal" class="modal" style="display: none;">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2>Login</h2>
+            <button class="modal-close" onclick="closeLogin()">&times;</button>
+          </div>
+          <div class="modal-body">
+            <form id="loginForm">
+              <div class="form-group">
+                <label for="loginEmail">Email</label>
+                <input type="email" id="loginEmail" required>
+              </div>
+              <div class="form-group">
+                <label for="loginPassword">Password</label>
+                <input type="password" id="loginPassword" required>
+              </div>
+              <button type="submit" class="btn btn-primary">Login</button>
   </form>
+            <p class="auth-switch">
+              Don't have an account? <a href="#register" id="switchToRegister">Register here</a>
+            </p>
+          </div>
+        </div>
+      </div>
 
-  <div id="result"></div>
+      <!-- Register Modal -->
+      <div id="registerModal" class="modal" style="display: none;">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2>Register</h2>
+            <button class="modal-close" onclick="closeRegister()">&times;</button>
+          </div>
+          <div class="modal-body">
+            <form id="registerForm">
+              <div class="form-group">
+                <label for="registerName">Full Name</label>
+                <input type="text" id="registerName" required>
+              </div>
+              <div class="form-group">
+                <label for="registerEmail">Email</label>
+                <input type="email" id="registerEmail" required>
+              </div>
+              <div class="form-group">
+                <label for="registerPassword">Password</label>
+                <input type="password" id="registerPassword" required minlength="6">
+              </div>
+              <div class="form-group">
+                <label for="confirmPassword">Confirm Password</label>
+                <input type="password" id="confirmPassword" required>
+              </div>
+              <button type="submit" class="btn btn-primary">Register</button>
+            </form>
+            <p class="auth-switch">
+              Already have an account? <a href="#login" id="switchToLogin">Login here</a>
+            </p>
+          </div>
+        </div>
+      </div>
 
+      <!-- Edit Profile Modal -->
+      <div id="editProfileModal" class="modal" style="display: none;">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2>Edit Profile</h2>
+            <button class="modal-close" onclick="closeEditProfileModal()">&times;</button>
+          </div>
+          <div class="modal-body">
+            <form id="editProfileForm">
+              <div class="form-group">
+                <label for="editName">Full Name</label>
+                <input type="text" id="editName" name="name" required />
+              </div>
+              <div class="form-group">
+                <label for="editEmail">Email</label>
+                <input type="email" id="editEmail" name="email" disabled />
+                <small class="form-help">Email cannot be changed</small>
+              </div>
+              <div class="form-group">
+                <label for="editPreferences">Preferences (JSON)</label>
+                <textarea id="editPreferences" name="preferences" rows="4" placeholder='{"theme": "light", "defaultSystem": 1}'></textarea>
+                <small class="form-help">Advanced users can edit preferences in JSON format</small>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Account Page -->
+      <div id="account-page" class="page">
+        <div class="page-header">
+          <h1>My Account</h1>
+          <p>Manage your profile and preferences</p>
+        </div>
+
+        <div class="account-content">
+          <!-- Non-logged-in state -->
+          <div id="accountNotLoggedIn" class="not-logged-in-state" style="display: none;">
+            <div class="not-logged-in-overlay">
+              <div class="not-logged-in-content">
+                <div class="not-logged-in-icon">
+                  <i class="fas fa-lock"></i>
+                </div>
+                <h2>Account Access Required</h2>
+                <p>Create an account to view your profile, statistics, and manage your preferences.</p>
+                <div class="not-logged-in-actions">
+                  <button class="btn btn-primary" onclick="showLoginModal()">
+                    <i class="fas fa-sign-in-alt"></i> Sign In
+                  </button>
+                  <button class="btn btn-outline" onclick="showRegisterModal()">
+                    <i class="fas fa-user-plus"></i> Create Account
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="account-section">
+            <div class="profile-card">
+              <div class="profile-avatar">
+                <i class="fas fa-user-circle"></i>
+              </div>
+              <div class="profile-info">
+                <h2 id="profileName">Loading...</h2>
+                <p id="profileEmail">Loading...</p>
+                <span class="member-since" id="memberSince">Loading...</span>
+              </div>
+              <button class="btn btn-outline" onclick="showEditProfileModal()">
+                <i class="fas fa-edit"></i> Edit Profile
+              </button>
+            </div>
+          </div>
+
+          <div class="account-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+              <h3>Account Statistics</h3>
+              <button class="btn btn-outline btn-sm" onclick="migrateOldTrips()" id="migrateBtn" style="display: none;">
+                <i class="fas fa-sync"></i> Recover Old Trips
+              </button>
+            </div>
+            <div class="stats-grid" id="statsGrid">
+              <div class="stat-card">
+                <div class="stat-icon">
+                  <i class="fas fa-route"></i>
+                </div>
+                <div class="stat-content">
+                  <h4>Total Trips</h4>
+                  <p class="stat-number" id="totalTrips">-</p>
+                </div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">
+                  <i class="fas fa-road"></i>
+                </div>
+                <div class="stat-content">
+                  <h4>Total Distance</h4>
+                  <p class="stat-number" id="totalDistance">-</p>
+                </div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">
+                  <i class="fas fa-clock"></i>
+                </div>
+                <div class="stat-content">
+                  <h4>Time Saved</h4>
+                  <p class="stat-number" id="timeSaved">-</p>
+                </div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">
+                  <i class="fas fa-star"></i>
+                </div>
+                <div class="stat-content">
+                  <h4>Avg Rating</h4>
+                  <p class="stat-number" id="averageRating">-</p>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Monthly Statistics Chart -->
+            <div class="monthly-stats" id="monthlyStats" style="display: none;">
+              <h4>Monthly Activity</h4>
+              <div class="chart-container">
+                <canvas id="monthlyChart" width="400" height="200"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="account-section">
+            <h3>Recent Activity</h3>
+            <div class="activity-list" id="activityList">
+              <div class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>Loading activity...</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings Page -->
+      <div id="settings-page" class="page">
+        <div class="page-header">
+          <h1>Settings</h1>
+          <p>Customize your Smart Stop experience</p>
+        </div>
+
+        <div class="settings-content">
+          <div class="settings-section">
+            <h3>General Preferences</h3>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <h4>Minimum Rating Filter</h4>
+                <p>Only show stops with this rating or higher</p>
+              </div>
+              <select class="setting-control">
+                <option value="0">No filter</option>
+                <option value="3">3+ stars</option>
+                <option value="4">4+ stars</option>
+                <option value="5">5 stars only</option>
+              </select>
+            </div>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <h4>Auto-save Routes</h4>
+                <p>Automatically save completed routes to history</p>
+              </div>
+              <label class="toggle">
+                <input type="checkbox" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h3>Notifications</h3>
+            <div class="setting-item">
+              <div class="setting-info">
+                <h4>Email Notifications</h4>
+                <p>Receive updates about your routes and recommendations</p>
+              </div>
+              <label class="toggle">
+                <input type="checkbox" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <h4>Push Notifications</h4>
+                <p>Get real-time updates on your device</p>
+              </div>
+              <label class="toggle">
+                <input type="checkbox">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h3>Privacy & Security</h3>
+            <div class="setting-item">
+              <div class="setting-info">
+                <h4>Location Services</h4>
+                <p>Allow Smart Stop to access your location for better recommendations</p>
+              </div>
+              <label class="toggle">
+                <input type="checkbox" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <h4>Data Sharing</h4>
+                <p>Help improve our service by sharing anonymous usage data</p>
+              </div>
+              <label class="toggle">
+                <input type="checkbox">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-actions">
+            <button class="btn btn-primary">
+              <i class="fas fa-save"></i> Save Settings
+            </button>
+            <button class="btn btn-outline">
+              <i class="fas fa-undo"></i> Reset to Defaults
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-section">
+          <div class="footer-logo">
+            <i class="fas fa-route"></i>
+            <span>Smart Stop</span>
+          </div>
+          <p>Intelligent route planning powered by advanced algorithms</p>
+        </div>
+        
+        <div class="footer-section">
+          <h4>Product</h4>
+          <ul>
+            <li><a href="features">Features</a></li>
+            <li><a href="#pricing">Pricing</a></li>
+            <li><a href="#api">API</a></li>
+          </ul>
+        </div>
+        
+        <div class="footer-section">
+          <h4>Support</h4>
+          <ul>
+            <li><a href="#help">Help Center</a></li>
+            <li><a href="#contact">Contact Us</a></li>
+            <li><a href="#status">Status</a></li>
+          </ul>
+        </div>
+        
+        <div class="footer-section">
+          <h4>Company</h4>
+          <ul>
+            <li><a href="about">About</a></li>
+            <li><a href="privacy">Privacy</a></li>
+            <li><a href="terms">Terms</a></li>
+          </ul>
+        </div>
+      </div>
+      
+      <div class="footer-bottom">
+        <p>&copy; 2024 Smart Stop Assistant. All rights reserved.</p>
+        <div class="social-links">
+          <a href="#"><i class="fab fa-twitter"></i></a>
+          <a href="#"><i class="fab fa-facebook"></i></a>
+          <a href="#"><i class="fab fa-linkedin"></i></a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="loading-spinner">
+      <i class="fas fa-route fa-spin"></i>
+      <p>Finding the best route...</p>
+    </div>
+  </div>
+
+  <!-- Scripts -->
   <script>
+    console.log('SCRIPT STARTED - JavaScript is running!');
+    
+    // Device ID management
     function getOrCreateDeviceId() {
       try {
         let id = localStorage.getItem('deviceId');
@@ -55,94 +663,1068 @@
           id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : 'dev-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
           localStorage.setItem('deviceId', id);
         }
+        console.log('Current device ID:', id);
         return id;
       } catch (_) {
         return 'dev-fallback';
       }
     }
+
     function authHeaders() {
-      return { 'x-device-id': getOrCreateDeviceId() };
+      const headers = { 'x-device-id': getOrCreateDeviceId() };
+      
+      // Add JWT token if authenticated
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+      
+      return headers;
     }
 
+    // Navigation
+    function showPage(pageId) {
+      console.log('=== showPage called with pageId:', pageId, '===');
+      console.log('currentUser:', currentUser);
+      console.log('authToken:', authToken ? 'exists' : 'missing');
+      
+      document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+      document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+      
+      document.getElementById(pageId + '-page').classList.add('active');
+      document.querySelector(`[data-page="${pageId}"]`).classList.add('active');
+      
+      // Load data when switching to specific pages
+      if (pageId === 'account') {
+        console.log('Loading account data...');
+        loadAccountData();
+      } else if (pageId === 'history') {
+        console.log('Loading history data...');
+        loadHistoryData();
+      }
+    }
+
+    // Theme toggle
+    function toggleTheme() {
+      document.body.classList.toggle('dark-theme');
+      const isDark = document.body.classList.contains('dark-theme');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      
+      const icon = document.querySelector('#themeToggle i');
+      icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+    }
+
+    // Test authentication
+    async function testAuth() {
+      try {
+        console.log('Testing authentication...');
+        const response = await fetch('/api/auth/test', {
+          headers: updateAuthHeaders()
+        });
+        console.log('Auth test response status:', response.status);
+        if (response.ok) {
+          const data = await response.json();
+          console.log('Auth test successful:', data);
+        } else {
+          const errorText = await response.text();
+          console.error('Auth test failed:', response.status, errorText);
+        }
+      } catch (error) {
+        console.error('Auth test error:', error);
+      }
+    }
+
+    // Show account not logged in state
+    function showAccountNotLoggedIn() {
+      const notLoggedIn = document.getElementById('accountNotLoggedIn');
+      if (notLoggedIn) {
+        notLoggedIn.style.display = 'block';
+      }
+    }
+
+    // Hide account not logged in state
+    function hideAccountNotLoggedIn() {
+      const notLoggedIn = document.getElementById('accountNotLoggedIn');
+      if (notLoggedIn) {
+        notLoggedIn.style.display = 'none';
+      }
+    }
+
+    // Show history not logged in state
+    function showHistoryNotLoggedIn() {
+      const notLoggedIn = document.getElementById('historyNotLoggedIn');
+      if (notLoggedIn) {
+        notLoggedIn.style.display = 'block';
+      }
+    }
+
+    // Hide history not logged in state
+    function hideHistoryNotLoggedIn() {
+      const notLoggedIn = document.getElementById('historyNotLoggedIn');
+      if (notLoggedIn) {
+        notLoggedIn.style.display = 'none';
+      }
+    }
+
+    // Load account data
+    async function loadAccountData() {
+      console.log('loadAccountData called, currentUser:', currentUser);
+      console.log('Auth headers:', updateAuthHeaders());
+      
+      // Test authentication first
+      await testAuth();
+      
+      if (!currentUser) {
+        console.log('No user logged in, trying to get current user...');
+        // Try to get current user from auth check
+        await checkAuthStatus();
+        if (!currentUser) {
+          console.log('Still no user after auth check - showing not logged in state');
+          showAccountNotLoggedIn();
+          return;
+        }
+      }
+
+      // Hide not logged in state since user is authenticated
+      hideAccountNotLoggedIn();
+
+      try {
+        console.log('Loading profile data...');
+        // Load profile data
+        const profileResponse = await fetch('/api/auth/profile', {
+          headers: updateAuthHeaders()
+        });
+
+        console.log('Profile response status:', profileResponse.status);
+        console.log('Profile response headers:', Object.fromEntries(profileResponse.headers.entries()));
+        
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          console.log('Profile data received:', profileData);
+          updateAccountProfile(profileData.user);
+        } else {
+          const errorText = await profileResponse.text();
+          console.error('Profile response not ok:', profileResponse.status, errorText);
+        }
+
+        console.log('Loading trip statistics...');
+        // Load trip statistics
+        const statsResponse = await fetch('/history/stats', {
+          headers: updateAuthHeaders()
+        });
+
+        console.log('Stats response status:', statsResponse.status);
+        console.log('Stats response headers:', Object.fromEntries(statsResponse.headers.entries()));
+        
+        if (statsResponse.ok) {
+          const statsData = await statsResponse.json();
+          console.log('Stats data received:', statsData);
+          updateAccountStats(statsData);
+        } else {
+          const errorText = await statsResponse.text();
+          console.error('Stats response not ok:', statsResponse.status, errorText);
+        }
+      } catch (error) {
+        console.error('Failed to load account data:', error);
+        showNotification('Failed to load account data', 'error');
+      }
+    }
+
+    // Update account profile information
+    function updateAccountProfile(user) {
+      console.log('updateAccountProfile called with user:', user);
+      
+      const profileName = document.getElementById('profileName');
+      const profileEmail = document.getElementById('profileEmail');
+      const memberSince = document.getElementById('memberSince');
+
+      console.log('Profile elements found:', {
+        profileName: !!profileName,
+        profileEmail: !!profileEmail,
+        memberSince: !!memberSince
+      });
+
+      if (profileName) {
+        profileName.textContent = user.name || 'Unknown User';
+        console.log('Updated profileName to:', profileName.textContent);
+      }
+      if (profileEmail) {
+        profileEmail.textContent = user.email || 'No email';
+        console.log('Updated profileEmail to:', profileEmail.textContent);
+      }
+      if (memberSince) {
+        const createdDate = new Date(user.createdAt);
+        memberSince.textContent = `Member since ${createdDate.toLocaleDateString()}`;
+        console.log('Updated memberSince to:', memberSince.textContent);
+      }
+    }
+
+    // Update account statistics
+    function updateAccountStats(stats) {
+      const totalTrips = document.getElementById('totalTrips');
+      const totalDistance = document.getElementById('totalDistance');
+      const totalTime = document.getElementById('totalTime');
+      const avgDetour = document.getElementById('avgDetour');
+
+      if (totalTrips) totalTrips.textContent = stats.totalTrips || '0';
+      if (totalDistance) totalDistance.textContent = stats.totalDistance ? `${stats.totalDistance} km` : '0 km';
+      if (totalTime) totalTime.textContent = stats.totalTime ? `${stats.totalTime} min` : '0 min';
+      if (avgDetour) avgDetour.textContent = stats.avgDetour ? `${stats.avgDetour} min` : '0 min';
+    }
+
+    // Load history data
+    async function loadHistoryData() {
+      if (!currentUser) {
+        console.log('No user logged in - showing not logged in state');
+        showHistoryNotLoggedIn();
+        return;
+      }
+
+      // Hide not logged in state since user is authenticated
+      hideHistoryNotLoggedIn();
+
+      const historyLoading = document.getElementById('historyLoading');
+      const historyEmpty = document.getElementById('historyEmpty');
+      const historyList = document.getElementById('historyList');
+
+      // Show loading state
+      if (historyLoading) historyLoading.style.display = 'block';
+      if (historyEmpty) historyEmpty.style.display = 'none';
+      if (historyList) historyList.innerHTML = '';
+
+      try {
+        const response = await fetch('/history', {
+          headers: updateAuthHeaders()
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          displayHistoryData(data.trips || []);
+        } else {
+          throw new Error('Failed to load history');
+        }
+      } catch (error) {
+        console.error('Failed to load history:', error);
+        showNotification('Failed to load trip history', 'error');
+        
+        // Show empty state
+        if (historyLoading) historyLoading.style.display = 'none';
+        if (historyEmpty) historyEmpty.style.display = 'block';
+      }
+    }
+
+    // Display history data
+    function displayHistoryData(trips) {
+      const historyLoading = document.getElementById('historyLoading');
+      const historyEmpty = document.getElementById('historyEmpty');
+      const historyList = document.getElementById('historyList');
+
+      if (historyLoading) historyLoading.style.display = 'none';
+
+      if (trips.length === 0) {
+        if (historyEmpty) historyEmpty.style.display = 'block';
+        return;
+      }
+
+      if (historyEmpty) historyEmpty.style.display = 'none';
+      if (historyList) {
+        historyList.innerHTML = trips.map(trip => `
+          <div class="history-item">
+            <div class="trip-info">
+              <h4>${trip.origin} → ${trip.destination}</h4>
+              <p class="trip-date">${new Date(trip.timestamp).toLocaleDateString()}</p>
+              <p class="trip-stats">${trip.totalDuration} min • ${trip.totalDetourSeconds ? Math.round(trip.totalDetourSeconds / 60) : 0} min detour</p>
+            </div>
+            <div class="trip-actions">
+              <button class="btn btn-sm btn-outline" onclick="viewTripDetails('${trip._id}')">
+                <i class="fas fa-eye"></i> View
+              </button>
+              <button class="btn btn-sm btn-danger" onclick="deleteTrip('${trip._id}')">
+                <i class="fas fa-trash"></i> Delete
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // View trip details
+    function viewTripDetails(tripId) {
+      // This would open a modal or navigate to trip details
+      console.log('View trip details:', tripId);
+      showNotification('Trip details feature coming soon', 'info');
+    }
+
+    // Delete trip
+    async function deleteTrip(tripId) {
+      if (!confirm('Are you sure you want to delete this trip?')) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`/history/${tripId}`, {
+          method: 'DELETE',
+          headers: updateAuthHeaders()
+        });
+
+        if (response.ok) {
+          showNotification('Trip deleted successfully', 'success');
+          // Reload history data
+          loadHistoryData();
+        } else {
+          throw new Error('Failed to delete trip');
+        }
+      } catch (error) {
+        console.error('Failed to delete trip:', error);
+        showNotification('Failed to delete trip', 'error');
+      }
+    }
+
+
+    // Authentication state
+    let currentUser = null;
+    let authToken = localStorage.getItem('authToken');
+
+    // Notification system
+    function showNotification(message, type = 'info') {
+      // Remove existing notifications
+      const existingNotifications = document.querySelectorAll('.notification');
+      existingNotifications.forEach(notification => notification.remove());
+
+      // Create notification element
+      const notification = document.createElement('div');
+      notification.className = `notification notification-${type}`;
+      notification.innerHTML = `
+        <div class="notification-content">
+          <span class="notification-message">${message}</span>
+          <button class="notification-close" onclick="this.parentElement.parentElement.remove()">×</button>
+        </div>
+      `;
+
+      // Add to page
+      document.body.appendChild(notification);
+
+      // Auto remove after 5 seconds
+      setTimeout(() => {
+        if (notification.parentElement) {
+          notification.remove();
+        }
+      }, 5000);
+
+      // Add click to close
+      notification.addEventListener('click', (e) => {
+        if (e.target.classList.contains('notification-close') || e.target.classList.contains('notification-content')) {
+          notification.remove();
+        }
+      });
+    }
+
+    // User menu toggle
+    function toggleUserMenu() {
+      document.getElementById('userDropdown').classList.toggle('show');
+    }
+
+    // Mobile menu toggle
+    function toggleMobileMenu() {
+      const nav = document.querySelector('.nav');
+      const mobileToggle = document.getElementById('mobileMenuToggle');
+      const isOpen = nav.classList.contains('mobile-open');
+      
+      if (isOpen) {
+        closeMobileMenu();
+      } else {
+        openMobileMenu();
+      }
+    }
+
+    function openMobileMenu() {
+      const nav = document.querySelector('.nav');
+      const mobileToggle = document.getElementById('mobileMenuToggle');
+      nav.classList.add('mobile-open');
+      mobileToggle.innerHTML = '<i class="fas fa-times"></i>';
+    }
+
+    function closeMobileMenu() {
+      const nav = document.querySelector('.nav');
+      const mobileToggle = document.getElementById('mobileMenuToggle');
+      nav.classList.remove('mobile-open');
+      mobileToggle.innerHTML = '<i class="fas fa-bars"></i>';
+    }
+
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('.user-menu')) {
+        document.getElementById('userDropdown').classList.remove('show');
+      }
+      
+      // Close mobile menu when clicking outside
+      if (!e.target.closest('.nav') && !e.target.closest('.mobile-menu-toggle')) {
+        closeMobileMenu();
+      }
+      
+      // Close modals when clicking outside
+      if (e.target.classList.contains('modal')) {
+        if (e.target.id === 'loginModal') {
+          closeLogin();
+        } else if (e.target.id === 'registerModal') {
+          closeRegister();
+        } else if (e.target.id === 'tripDetailsModal') {
+          closeTripDetails();
+        }
+      }
+    });
+    
+    // Global keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+      // Escape key closes all modals
+      if (e.key === 'Escape') {
+        forceCloseAllModals();
+      }
+    });
+
+    // Authentication functions
+    function updateAuthHeaders() {
+      console.log('Updating auth headers, authToken exists:', !!authToken);
+      if (authToken) {
+        return {
+          'Authorization': `Bearer ${authToken}`,
+          'Content-Type': 'application/json'
+        };
+      }
+      return { 'Content-Type': 'application/json' };
+    }
+
+    function updateUserInterface() {
+      const userInfo = document.getElementById('userInfo');
+      const authButtons = document.getElementById('authButtons');
+      const userName = document.getElementById('userName');
+      const userEmail = document.getElementById('userEmail');
+
+      if (currentUser) {
+        userInfo.style.display = 'block';
+        authButtons.style.display = 'none';
+        userName.textContent = currentUser.name;
+        userEmail.textContent = currentUser.email;
+      } else {
+        userInfo.style.display = 'none';
+        authButtons.style.display = 'block';
+      }
+    }
+
+    async function checkAuthStatus() {
+      if (!authToken) {
+        updateUserInterface();
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/auth/profile', {
+          headers: updateAuthHeaders()
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          currentUser = data.user;
+          updateUserInterface();
+        } else {
+          // Token is invalid
+          localStorage.removeItem('authToken');
+          authToken = null;
+          currentUser = null;
+          updateUserInterface();
+        }
+      } catch (error) {
+        console.error('Auth check failed:', error);
+        localStorage.removeItem('authToken');
+        authToken = null;
+        currentUser = null;
+        updateUserInterface();
+      }
+    }
+
+    function showLogin() {
+      const modal = document.getElementById('loginModal');
+      if (modal) {
+        modal.classList.add('show');
+        modal.style.display = 'flex';
+      }
+    }
+
+    function closeLogin() {
+      const modal = document.getElementById('loginModal');
+      if (modal) {
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+      }
+    }
+
+    function showRegister() {
+      const modal = document.getElementById('registerModal');
+      if (modal) {
+        modal.classList.add('show');
+        modal.style.display = 'flex';
+      }
+    }
+
+    function closeRegister() {
+      console.log('closeRegister called'); // Debug log
+      const modal = document.getElementById('registerModal');
+      if (modal) {
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+        console.log('Register modal closed'); // Debug log
+      } else {
+        console.error('Register modal not found');
+      }
+    }
+    
+    // Force close all modals function
+    function forceCloseAllModals() {
+      const modals = ['loginModal', 'registerModal', 'tripDetailsModal'];
+      modals.forEach(modalId => {
+        const modal = document.getElementById(modalId);
+        if (modal) {
+          modal.classList.remove('show');
+          modal.style.display = 'none';
+          modal.style.visibility = 'hidden';
+          modal.style.opacity = '0';
+          modal.style.pointerEvents = 'none';
+        }
+      });
+    }
+
+    function logout() {
+      localStorage.removeItem('authToken');
+      authToken = null;
+      currentUser = null;
+      updateUserInterface();
+      showNotification('Logged out successfully', 'success');
+    }
+
+    // Login form handler
+    document.getElementById('loginForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      const submitBtn = document.querySelector('#loginForm button[type="submit"]');
+      const originalBtnText = submitBtn.textContent;
+
+      // Show loading state
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Logging in...';
+
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          authToken = data.token;
+          currentUser = data.user;
+          localStorage.setItem('authToken', authToken);
+          updateUserInterface();
+          closeLogin();
+          showNotification('Login successful! Welcome back!', 'success');
+          // Clear form
+          document.getElementById('loginForm').reset();
+        } else {
+          showNotification(data.error || 'Login failed. Please check your credentials.', 'error');
+        }
+      } catch (error) {
+        console.error('Login error:', error);
+        showNotification('Login failed. Please check your connection and try again.', 'error');
+      } finally {
+        // Reset button state
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalBtnText;
+      }
+    });
+
+    // Register form handler
+    document.getElementById('registerForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      
+      const name = document.getElementById('registerName').value;
+      const email = document.getElementById('registerEmail').value;
+      const password = document.getElementById('registerPassword').value;
+      const confirmPassword = document.getElementById('confirmPassword').value;
+      const submitBtn = document.querySelector('#registerForm button[type="submit"]');
+      const originalBtnText = submitBtn.textContent;
+
+      // Validation
+      if (password !== confirmPassword) {
+        showNotification('Passwords do not match. Please try again.', 'error');
+        return;
+      }
+
+      if (password.length < 6) {
+        showNotification('Password must be at least 6 characters long.', 'error');
+        return;
+      }
+
+      if (!email.includes('@')) {
+        showNotification('Please enter a valid email address.', 'error');
+        return;
+      }
+
+      // Show loading state
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Creating account...';
+
+      try {
+        const response = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, password })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          authToken = data.token;
+          currentUser = data.user;
+          localStorage.setItem('authToken', authToken);
+          updateUserInterface();
+          closeRegister();
+          showNotification('Registration successful! Welcome to Smart Stop!', 'success');
+          // Clear form
+          document.getElementById('registerForm').reset();
+        } else {
+          showNotification(data.error || 'Registration failed. Please try again.', 'error');
+        }
+      } catch (error) {
+        console.error('Registration error:', error);
+        showNotification('Registration failed. Please check your connection and try again.', 'error');
+      } finally {
+        // Reset button state
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalBtnText;
+      }
+    });
+
+    // Event listeners for auth buttons
+    document.getElementById('loginBtn').addEventListener('click', showLogin);
+    document.getElementById('registerBtn').addEventListener('click', showRegister);
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+    document.getElementById('switchToRegister').addEventListener('click', function(e) {
+      e.preventDefault();
+      closeLogin();
+      showRegister();
+    });
+    document.getElementById('switchToLogin').addEventListener('click', function(e) {
+      e.preventDefault();
+      closeRegister();
+      showLogin();
+    });
+
+    // Modal close buttons use onclick attributes - no additional event listeners needed
+
+    // Route planning functionality (preserved from original)
     let cachedOriginCoords = null;
     let cachedDestinationCoords = null;
     let useSystem2 = false;
     let validationInProgress = false;
 
-    function addStopField() {
-      const container = document.getElementById('stop-container');
+    function addStopField(button = null) {
+      let container;
+      if (button) {
+        // Called from segment stop
+        container = button.closest('.segment-stop-container');
+        if (!container) {
+          // Fallback to main stop container if segment container not found
+          container = document.getElementById('stop-container');
+        }
+      } else {
+        // Called from main stop container
+        container = document.getElementById('stop-container');
+      }
+      
+      if (!container) {
+        console.error('Container not found for addStopField');
+        return;
+      }
+      
+      // Check if we've reached the limit (5 stops per segment)
+      const existingStops = container.querySelectorAll('.stop-field');
+      if (existingStops.length >= 5) {
+        console.log('Maximum of 5 stops per segment reached');
+        return;
+      }
+      
       container.querySelectorAll('.add-btn').forEach(btn => btn.remove());
 
       const wrapper = document.createElement('div');
       wrapper.className = 'stop-field';
       wrapper.innerHTML = `
-        <div class="input-container">
-          <input type="text" name="keyword" class="stop-keyword" placeholder="e.g. mcdonalds, rompetrol, sushi" required />
-          <button type="button" class="add-btn" onclick="addStopField()">➕</button>
-          <button type="button" class="remove-btn" onclick="removeStopField(this)">✕</button>
+        <div class="stop-input-group">
+          <input type="text" name="keyword" class="stop-keyword" placeholder="e.g. McDonald's, Shell, Coffee shop" required />
+          <div class="stop-actions">
+            <button type="button" class="btn-icon add-btn" onclick="addStopField(this)" title="Add stop">
+              <i class="fas fa-plus"></i>
+            </button>
+            <button type="button" class="btn-icon remove-btn" onclick="removeStopField(this)" title="Remove stop">
+              <i class="fas fa-times"></i>
+            </button>
         </div>
-        <select class="stop-preference" style="display: none;">
+        </div>
+        
+        <div class="stop-options">
+          <div class="preference-select" style="display: none;">
+            <label>Stop Timing:</label>
+            <select class="stop-preference">
           <option value="start">Beginning of trip</option>
           <option value="middle">Middle of trip</option>
           <option value="end">End of trip</option>
         </select>
-        <div class="rating-filter" style="display:block; margin-top: 0.5rem;">
-          <button type="button" class="rating-toggle-btn" onclick="toggleRatingFilter(this)"><em>Filter by rating</em></button>
-          <select class="min-rating" style="display: none; margin-left: 0.5rem;">
+          </div>
+          
+          <div class="rating-filter">
+            <button type="button" class="rating-toggle-btn" onclick="toggleRatingFilter(this)">
+              <i class="fas fa-star"></i>
+              <span>Filter by rating</span>
+            </button>
+            <select class="min-rating" style="display: none;">
             <option value="1">⭐ 1 star</option>
             <option value="2">⭐⭐ 2 stars</option>
             <option value="3">⭐⭐⭐ 3 stars</option>
             <option value="4">⭐⭐⭐⭐ 4 stars</option>
             <option value="5">⭐⭐⭐⭐⭐ 5 stars</option>
           </select>
+          </div>
         </div>
       `;
       container.appendChild(wrapper);
+      
+      // Update button visibility based on current stop count
+      if (container.classList.contains('segment-stop-container')) {
+        // For segment containers, use the segment-specific logic
+        updateAddButtonVisibility(container);
+      } else {
+        // For single destination mode, ensure proper buttons
+        ensureSingleDestinationButtons();
+      }
 
-      const origin = document.getElementById('origin').value.trim();
-      const destination = document.getElementById('destination').value.trim();
+      const cleanDisplayText = (text) => text.replace(/\s*\([^)]*\)$/, '').trim();
+      const origin = cleanDisplayText(document.getElementById('origin').value.trim());
+      const destination = cleanDisplayText(document.getElementById('destination').value.trim());
       if (origin && destination) {
         checkDistanceAndTogglePreferences(origin, destination);
       }
     }
-
-    function removeStopField(button) {
-      const container = document.getElementById('stop-container');
-      const stopFields = container.querySelectorAll('.stop-field');
-      if (stopFields.length <= 1) return;
-      const stopField = button.closest('.stop-field');
-      stopField.remove();
-      container.querySelectorAll('.add-btn').forEach(btn => btn.remove());
-      const remainingFields = container.querySelectorAll('.stop-field');
-      if (remainingFields.length > 0) {
-        const lastField = remainingFields[remainingFields.length - 1];
-        const addBtn = document.createElement('button');
-        addBtn.type = 'button';
-        addBtn.className = 'add-btn';
-        addBtn.onclick = addStopField;
-        addBtn.textContent = '➕';
-        const inputContainer = lastField.querySelector('.input-container');
-        if (inputContainer) {
-          const removeBtn = inputContainer.querySelector('.remove-btn');
-          if (removeBtn) {
-            inputContainer.insertBefore(addBtn, removeBtn);
-          } else {
-            inputContainer.appendChild(addBtn);
+    
+    function updateAddButtonVisibility(container) {
+      const existingStops = container.querySelectorAll('.stop-field');
+      const lastStop = existingStops[existingStops.length - 1];
+      
+      if (existingStops.length >= 5) {
+        // Hide all add buttons if we've reached the limit
+        container.querySelectorAll('.add-btn').forEach(btn => btn.style.display = 'none');
+      } else {
+        // Show add button only on the last stop field
+        container.querySelectorAll('.add-btn').forEach(btn => btn.style.display = 'none');
+        if (lastStop) {
+          const addBtn = lastStop.querySelector('.add-btn');
+          if (addBtn) {
+            addBtn.style.display = 'flex';
           }
-        } else {
-          lastField.appendChild(addBtn);
         }
       }
+    }
+
+    function removeStopField(button) {
+      // Find the correct container (segment or main)
+      let container = button.closest('.segment-stop-container');
+      if (!container) {
+        container = document.getElementById('stop-container');
+      }
+      
+      const stopFields = container.querySelectorAll('.stop-field');
+      if (stopFields.length <= 1) return;
+      
+      const stopField = button.closest('.stop-field');
+      stopField.remove();
+      
+      // Update add button visibility after removal
+      updateAddButtonVisibility(container);
+      
+      // For single destination mode, ensure remaining fields have proper buttons
+      if (!button.closest('.segment-stop-container')) {
+        ensureSingleDestinationButtons();
+      }
+    }
+    
+    function ensureSingleDestinationButtons() {
+      const container = document.getElementById('stop-container');
+      const stopFields = container.querySelectorAll('.stop-field');
+      
+      stopFields.forEach((field, index) => {
+        const actionsContainer = field.querySelector('.stop-actions');
+        if (!actionsContainer) return;
+        
+        // Remove existing buttons
+        actionsContainer.innerHTML = '';
+        
+        // Add add button (always show for single destination)
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'btn-icon add-btn';
+        addBtn.onclick = () => addStopField();
+        addBtn.innerHTML = '<i class="fas fa-plus"></i>';
+        addBtn.title = 'Add stop';
+        actionsContainer.appendChild(addBtn);
+        
+        // Add remove button only if there's more than one field
+        if (stopFields.length > 1) {
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'btn-icon remove-btn';
+          removeBtn.onclick = () => removeStopField(removeBtn);
+          removeBtn.innerHTML = '<i class="fas fa-times"></i>';
+          removeBtn.title = 'Remove stop';
+          actionsContainer.appendChild(removeBtn);
+        }
+      });
+    }
+
+    // Multi-Destination Functions
+    function toggleTripMode() {
+      const toggle = document.getElementById('multiDestinationToggle');
+      const singleGroup = document.getElementById('singleDestinationGroup');
+      const multiGroup = document.getElementById('multiDestinationGroup');
+      
+      if (toggle.checked) {
+        singleGroup.style.display = 'none';
+        multiGroup.style.display = 'block';
+        document.querySelector('.form-section h3').textContent = 'Add Stops for Each Segment';
+        createSegmentStops();
+        
+        // Remove required attribute from single destination input when multi-destination is enabled
+        const singleDestinationInput = document.getElementById('destination');
+        singleDestinationInput.removeAttribute('required');
+        
+        // Add required attribute to destination inputs when multi-destination is enabled
+        const destinationInputs = document.querySelectorAll('.destination-input');
+        destinationInputs.forEach(input => {
+          input.setAttribute('required', 'required');
+          initDestinationAutocomplete(input);
+        });
+        } else {
+        singleGroup.style.display = 'block';
+        multiGroup.style.display = 'none';
+        document.querySelector('.form-section h3').textContent = 'Add Stops';
+        removeSegmentStops();
+        
+        // Add required attribute back to single destination input when single-destination is enabled
+        const singleDestinationInput = document.getElementById('destination');
+        singleDestinationInput.setAttribute('required', 'required');
+        
+        // Remove required attribute from destination inputs when single-destination is enabled
+        const destinationInputs = document.querySelectorAll('.destination-input');
+        destinationInputs.forEach(input => {
+          input.removeAttribute('required');
+        });
+      }
+    }
+
+    function initDestinationAutocomplete(input) {
+      if (typeof google !== 'object' || typeof google.maps !== 'object') return;
+      
+      // Enhanced autocomplete for destination with businesses and addresses
+      const autocomplete = new google.maps.places.Autocomplete(input, { 
+        types: ['establishment', 'geocode'],
+        fields: ['name', 'formatted_address', 'place_id', 'geometry'],
+        ...(userLocation && { 
+          location: new google.maps.LatLng(userLocation.lat, userLocation.lng),
+          radius: 100000 // 100km radius for destination (wider search)
+        })
+      });
+      
+      // Listen for place selection
+      autocomplete.addListener('place_changed', function() {
+        const place = autocomplete.getPlace();
+        
+        if (!place.geometry || !place.geometry.location) {
+          console.warn('No details available for input: ' + place.name);
+          return;
+        }
+        
+        // Store coordinates for later use
+        input.dataset.placeLat = place.geometry.location.lat();
+        input.dataset.placeLng = place.geometry.location.lng();
+        
+        console.log('Destination autocomplete selected:', place.name, 'at', input.dataset.placeLat, input.dataset.placeLng);
+      });
+    }
+
+
+    function createSegmentStops() {
+      const stopContainer = document.getElementById('stop-container');
+      const destinationInputs = document.querySelectorAll('.destination-input');
+      const numSegments = destinationInputs.length; // Number of destinations = number of segments
+      
+      // Clear existing stops
+      stopContainer.innerHTML = '';
+      
+      // Create stops for each segment
+      for (let i = 0; i < numSegments; i++) {
+        const segmentDiv = document.createElement('div');
+        segmentDiv.className = 'segment-stops';
+        segmentDiv.innerHTML = `
+          <h4 class="segment-title">Segment ${i + 1} Stops</h4>
+          <div class="segment-stop-container">
+            <div class="stop-field">
+              <div class="stop-input-group">
+                <input type="text" name="keyword" class="stop-keyword" placeholder="e.g. McDonald's, Shell, Coffee shop" required />
+                <div class="stop-actions">
+                  <button type="button" class="btn-icon add-btn" onclick="addStopField(this)" title="Add stop">
+                    <i class="fas fa-plus"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        stopContainer.appendChild(segmentDiv);
+        
+        // Update button visibility for this segment
+        const segmentContainer = segmentDiv.querySelector('.segment-stop-container');
+        updateAddButtonVisibility(segmentContainer);
+      }
+    }
+
+    function removeSegmentStops() {
+      const stopContainer = document.getElementById('stop-container');
+      stopContainer.innerHTML = `
+        <div class="stop-field">
+          <div class="stop-input-group">
+            <input type="text" name="keyword" class="stop-keyword" placeholder="e.g. McDonald's, Shell, Coffee shop" required />
+            <div class="stop-actions">
+              <button type="button" class="btn-icon add-btn" onclick="addStopField(this)" title="Add stop">
+                <i class="fas fa-plus"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function addDestination() {
+      const container = document.getElementById('destinations-container');
+      const destinationFields = container.querySelectorAll('.destination-field');
+      
+      if (destinationFields.length >= 10) {
+        alert('Maximum 10 destinations allowed');
+        return;
+      }
+      
+      // Remove add button from last field
+      container.querySelectorAll('.add-btn').forEach(btn => btn.remove());
+      
+      const newField = document.createElement('div');
+      newField.className = 'destination-field';
+      newField.innerHTML = `
+        <input type="text" class="destination-input" name="destination-${destinationFields.length + 1}" placeholder="Destination ${destinationFields.length + 1}" ${document.getElementById('multiDestinationToggle').checked ? 'required' : ''} />
+        <div class="destination-actions">
+          <button type="button" class="btn-icon remove-btn" onclick="removeDestination(this)" title="Remove destination">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      `;
+      
+      container.appendChild(newField);
+      updateDestinationButtons();
+      
+      // Initialize autocomplete for the new field
+      initDestinationAutocomplete(newField.querySelector('.destination-input'));
+      
+      // Update segment stops if multi-destination is enabled
+      const isMultiDestination = document.getElementById('multiDestinationToggle').checked;
+      if (isMultiDestination) {
+        createSegmentStops();
+      }
+    }
+
+    function removeDestination(button) {
+      const container = document.getElementById('destinations-container');
+      const destinationFields = container.querySelectorAll('.destination-field');
+      
+      if (destinationFields.length <= 2) {
+        alert('At least 2 destinations required');
+        return;
+      }
+      
+      const destinationField = button.closest('.destination-field');
+      destinationField.remove();
+      
+      // Re-add add button to the last field
+      container.querySelectorAll('.add-btn').forEach(btn => btn.remove());
+      const remainingFields = container.querySelectorAll('.destination-field');
+      if (remainingFields.length > 0) {
+        const lastField = remainingFields[remainingFields.length - 1];
+        const actionsDiv = lastField.querySelector('.destination-actions');
+        if (actionsDiv && !actionsDiv.querySelector('.add-btn')) {
+          const addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'btn-icon add-btn';
+          addBtn.onclick = addDestination;
+          addBtn.title = 'Add destination';
+          addBtn.innerHTML = '<i class="fas fa-plus"></i>';
+          actionsDiv.appendChild(addBtn);
+        }
+      }
+      
+      updateDestinationButtons();
+      
+      // Update segment stops if multi-destination is enabled
+      const isMultiDestination = document.getElementById('multiDestinationToggle').checked;
+      if (isMultiDestination) {
+        createSegmentStops();
+      }
+    }
+
+    function updateDestinationButtons() {
+      const container = document.getElementById('destinations-container');
+      const destinationFields = container.querySelectorAll('.destination-field');
+      
+      // Update placeholders - all are destinations, numbered sequentially
+      destinationFields.forEach((field, index) => {
+        const input = field.querySelector('.destination-input');
+        input.placeholder = `Destination ${index + 1}`;
+      });
     }
 
     async function checkDistanceAndTogglePreferences(origin, destination) {
       if (validationInProgress) return;
       validationInProgress = true;
       try {
-        const res = await fetch(`/validate-distance?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`, {
+        // Build URL with coordinates if available
+        let url = `/validate-distance?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
+        
+        const originInput = document.getElementById('origin');
+        const destinationInput = document.getElementById('destination');
+        
+        if (originInput.dataset.placeLat && originInput.dataset.placeLng) {
+          url += `&originLat=${originInput.dataset.placeLat}&originLng=${originInput.dataset.placeLng}`;
+        }
+        
+        if (destinationInput.dataset.placeLat && destinationInput.dataset.placeLng) {
+          url += `&destLat=${destinationInput.dataset.placeLat}&destLng=${destinationInput.dataset.placeLng}`;
+        }
+        
+        const res = await fetch(url, {
           headers: authHeaders()
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          console.error('Distance validation error:', res.status);
+          if (res.status === 401) {
+            throw new Error('Authentication failed. Please refresh the page and try again.');
+          }
+          throw new Error(`HTTP ${res.status}`);
+        }
         const json = await res.json();
         if (json.originCoords && json.destinationCoords) {
           cachedOriginCoords = json.originCoords;
@@ -152,15 +1734,15 @@
           cachedDestinationCoords = null;
         }
         useSystem2 = json.useSystem2 === true;
-        document.querySelectorAll('.stop-preference').forEach(select => {
-          select.style.display = useSystem2 ? 'inline-block' : 'none';
+        document.querySelectorAll('.preference-select').forEach(select => {
+          select.style.display = useSystem2 ? 'block' : 'none';
         });
       } catch (e) {
         console.warn('❌ Failed to validate distance:', e);
         cachedOriginCoords = null;
         cachedDestinationCoords = null;
         useSystem2 = false;
-        document.querySelectorAll('.stop-preference').forEach(select => {
+        document.querySelectorAll('.preference-select').forEach(select => {
           select.style.display = 'none';
         });
       } finally {
@@ -172,20 +1754,149 @@
       const ratingFilter = button.parentElement;
       const minRatingSelect = ratingFilter.querySelector('.min-rating');
       const isVisible = minRatingSelect.style.display !== 'none';
-      minRatingSelect.style.display = isVisible ? 'none' : 'inline-block';
-      button.textContent = isVisible ? 'Filter by rating' : 'Hide rating filter';
+      minRatingSelect.style.display = isVisible ? 'none' : 'block';
+      button.querySelector('span').textContent = isVisible ? 'Filter by rating' : 'Hide rating filter';
     }
 
+    // Form submission - moved inside window.onload
+    function initFormSubmission() {
     const form = document.getElementById('smartstop-form');
     const resultDiv = document.getElementById('result');
+      const loadingOverlay = document.getElementById('loading-overlay');
+      
+      console.log('Form element found:', form);
+      console.log('Result div found:', resultDiv);
+      console.log('Loading overlay found:', loadingOverlay);
 
+      if (form) {
+        console.log('Adding event listener to form');
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      resultDiv.innerHTML = '<em>Searching for best stop…</em>';
+        console.log('Form submission started');
+        loadingOverlay.style.display = 'flex';
+        resultDiv.innerHTML = '';
 
       const clean = str => str.trim();
-      const origin = clean(document.getElementById('origin').value);
-      const destination = clean(document.getElementById('destination').value);
+      
+      // Clean the input values to remove distance information for backend
+      const cleanDisplayText = (text) => {
+        // Remove distance information in parentheses (e.g., " (2.3km away)")
+        return text.replace(/\s*\([^)]*\)$/, '').trim();
+      };
+
+      const isMultiDestination = document.getElementById('multiDestinationToggle').checked;
+      console.log('Multi-destination mode:', isMultiDestination);
+      let data;
+
+      if (isMultiDestination) {
+        // Multi-destination trip
+        const originInput = document.getElementById('origin');
+        const destinationInputs = document.querySelectorAll('.destination-input');
+        
+        // Ensure segment stops are created if they don't exist
+        if (document.querySelectorAll('.segment-stops').length === 0) {
+          createSegmentStops();
+        }
+        
+        // Get starting point from the origin field - use stored place data if available
+        let startingPoint;
+        if (originInput.dataset.placeAddress && originInput.dataset.placeAddress !== 'Current Location') {
+          startingPoint = originInput.dataset.placeAddress;
+        } else if (originInput.dataset.placeName && originInput.dataset.placeName !== 'My Location') {
+          startingPoint = originInput.dataset.placeName;
+        } else if (originInput.dataset.placeLat && originInput.dataset.placeLng) {
+          // If we have coordinates but no proper address, use coordinates as fallback
+          startingPoint = `${originInput.dataset.placeLat},${originInput.dataset.placeLng}`;
+        } else {
+          startingPoint = cleanDisplayText(clean(originInput.value));
+        }
+        
+        const destinations = [startingPoint];
+        const destinationCoords = [];
+        
+        // Add starting point coordinates if available
+        if (originInput.dataset.placeLat && originInput.dataset.placeLng) {
+          destinationCoords.push({
+            lat: parseFloat(originInput.dataset.placeLat),
+            lng: parseFloat(originInput.dataset.placeLng)
+          });
+        } else if (cachedOriginCoords) {
+          destinationCoords.push(cachedOriginCoords);
+        } else {
+          destinationCoords.push(null);
+        }
+        
+        // Add all destination inputs
+        Array.from(destinationInputs).forEach(input => {
+          let dest;
+          if (input.dataset.placeAddress) {
+            dest = input.dataset.placeAddress;
+          } else if (input.dataset.placeName) {
+            dest = input.dataset.placeName;
+          } else {
+            dest = cleanDisplayText(clean(input.value));
+          }
+          
+          if (dest !== '') {
+            destinations.push(dest);
+            
+            // Add coordinates if available from autocomplete
+            if (input.dataset.placeLat && input.dataset.placeLng) {
+              destinationCoords.push({
+                lat: parseFloat(input.dataset.placeLat),
+                lng: parseFloat(input.dataset.placeLng)
+              });
+            } else {
+              destinationCoords.push(null);
+            }
+          }
+        });
+
+        if (destinations.length < 2) {
+          alert('Please enter at least 1 destination');
+          loadingOverlay.style.display = 'none';
+          return;
+        }
+
+        // For multi-destination, collect keywords per segment
+        const segmentStops = document.querySelectorAll('.segment-stops');
+        const keywords = [];
+
+        segmentStops.forEach((segment, segmentIndex) => {
+          const segmentKeywords = [];
+          const keywordInputs = segment.querySelectorAll('.stop-keyword');
+          const preferenceInputs = segment.querySelectorAll('.stop-preference');
+
+          keywordInputs.forEach((input, idx) => {
+            const keywordObj = { keyword: clean(input.value) };
+            if (useSystem2 && preferenceInputs[idx]) {
+              keywordObj.preference = preferenceInputs[idx].value;
+            }
+            const stopField = input.closest('.stop-field');
+            const minRatingSelect = stopField.querySelector('.min-rating');
+            if (minRatingSelect && minRatingSelect.style.display !== 'none' && minRatingSelect.value) {
+              keywordObj.minRating = parseInt(minRatingSelect.value);
+            }
+            if (keywordObj.keyword !== '') {
+              segmentKeywords.push(keywordObj);
+            }
+          });
+
+          keywords.push(segmentKeywords);
+        });
+
+        console.log('Multi-destination data prepared:', {
+          destinations,
+          destinationCoords,
+          keywords,
+          numSegments: keywords.length
+        });
+
+        data = { destinations, destinationCoords, keywords, system: useSystem2 ? 2 : 1 };
+      } else {
+        // Single destination trip (existing logic)
+        const origin = cleanDisplayText(clean(document.getElementById('origin').value));
+        const destination = cleanDisplayText(clean(document.getElementById('destination').value));
 
       if (origin && destination) {
         await checkDistanceAndTogglePreferences(origin, destination);
@@ -207,107 +1918,592 @@
         return keywordObj;
       }).filter(item => item.keyword !== '');
 
-      const data = { origin, destination, keywords, system: useSystem2 ? 2 : 1 };
-      if (cachedOriginCoords && cachedDestinationCoords) {
+        data = { origin, destination, keywords, system: useSystem2 ? 2 : 1 };
+      }
+      
+      // Check for coordinates from autocomplete selection first
+      const originInput = document.getElementById('origin');
+      const destinationInput = document.getElementById('destination');
+      
+      if (originInput.dataset.placeLat && originInput.dataset.placeLng) {
+        data.originCoords = {
+          lat: parseFloat(originInput.dataset.placeLat),
+          lng: parseFloat(originInput.dataset.placeLng)
+        };
+        console.log('Using autocomplete origin coordinates:', data.originCoords);
+      } else if (cachedOriginCoords) {
         data.originCoords = cachedOriginCoords;
+        console.log('Using cached origin coordinates:', data.originCoords);
+      }
+      
+      if (destinationInput.dataset.placeLat && destinationInput.dataset.placeLng) {
+        data.destinationCoords = {
+          lat: parseFloat(destinationInput.dataset.placeLat),
+          lng: parseFloat(destinationInput.dataset.placeLng)
+        };
+        console.log('Using autocomplete destination coordinates:', data.destinationCoords);
+      } else if (cachedDestinationCoords) {
         data.destinationCoords = cachedDestinationCoords;
+        console.log('Using cached destination coordinates:', data.destinationCoords);
+      }
+      
+      console.log('Sending data to backend:', data);
+
+      // Validate required data before sending
+      if (isMultiDestination) {
+        if (!data.destinations || data.destinations.length < 2) {
+          throw new Error('Please enter at least 2 destinations for multi-destination trips');
+        }
+        if (!data.keywords || data.keywords.length === 0) {
+          throw new Error('Please add at least one stop keyword');
+        }
+      } else {
+        if (!data.origin || !data.destination) {
+          throw new Error('Please enter both origin and destination');
+        }
+        if (!data.keywords || data.keywords.length === 0) {
+          throw new Error('Please add at least one stop keyword');
+        }
       }
 
       try {
-        const res = await fetch('/smart-stop', {
+        const endpoint = isMultiDestination ? '/smart-stop-multi' : '/smart-stop';
+        console.log('Making request to:', endpoint);
+        const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...authHeaders() },
           body: JSON.stringify(data)
         });
         if (!res.ok) {
           const t = await res.text().catch(() => '');
+          console.error('API Error:', res.status, t);
+          if (res.status === 401) {
+            throw new Error('Authentication failed. Please refresh the page and try again.');
+          }
           throw new Error(t || `HTTP ${res.status}`);
         }
         const json = await res.json();
 
+        if (isMultiDestination) {
+          // Multi-destination result display
+          if (!json.allStops || json.allStops.length === 0) {
+            resultDiv.innerHTML = `
+              <div class="result-error">
+                <i class="fas fa-exclamation-triangle"></i>
+                <h3>No stops found</h3>
+                <p>Try adjusting your search criteria or locations.</p>
+              </div>
+            `;
+          } else {
+            let html = '<div class="results-header"><h3><i class="fas fa-route"></i> Multi-Destination Trip Results</h3></div>';
+            html += `<div class="trip-summary">
+              <div class="summary-item">
+                <i class="fas fa-map-marker-alt"></i>
+                <span>${json.summary.totalSegments} segments</span>
+              </div>
+              <div class="summary-item">
+                <i class="fas fa-stop-circle"></i>
+                <span>${json.summary.totalStops} stops</span>
+              </div>
+              <div class="summary-item">
+                <i class="fas fa-clock"></i>
+                <span>+${json.summary.totalDetourMinutes} min detour</span>
+              </div>
+            </div>`;
+
+            // Display segments
+            json.segments.forEach((segment, index) => {
+              html += `<div class="segment-section">
+                <h4><i class="fas fa-route"></i> Segment ${index + 1}: ${segment.origin} → ${segment.destination}</h4>`;
+              
+              if (segment.stops.length === 0) {
+                html += '<p class="no-stops">No stops found for this segment.</p>';
+              } else {
+                html += '<div class="stops-grid">';
+                segment.stops.forEach(({ keyword, stop }) => {
+                  html += `
+                    <div class="stop-card">
+                      <div class="stop-header">
+                        <h5>${keyword}</h5>
+                        <span class="detour-time">+${Math.round(stop.detourSeconds / 60)} min</span>
+                      </div>
+                      <div class="stop-details">
+                        <p class="stop-name">${stop.name}</p>
+                        <p class="stop-location">${stop.location.lat}, ${stop.location.lng}</p>
+                      </div>
+                    </div>
+                  `;
+                });
+                html += '</div>';
+              }
+              html += '</div>';
+            });
+
+            html += `<div class="result-actions">
+              <a href="${json.mapsLink}" target="_blank" class="btn btn-primary">
+                <i class="fas fa-external-link-alt"></i> Open in Google Maps
+              </a>
+            </div>`;
+
+            resultDiv.innerHTML = html;
+          }
+        } else {
+          // Single destination result display (existing logic)
         const allAtDestination = json.stops.length > 0 && json.stops.every(({ stop }) => stop.isAtDestination);
         if (allAtDestination) {
-          resultDiv.innerHTML = '<strong>Best stop is already at or near your destination. No detour needed!</strong>';
-          resultDiv.innerHTML += `<br><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}" target="_blank">🗭 Open Direct Route in Google Maps</a>`;
+            resultDiv.innerHTML = `
+              <div class="result-success">
+                <i class="fas fa-check-circle"></i>
+                <h3>Best stop is already at your destination!</h3>
+                <p>No detour needed for your stops.</p>
+                <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(data.origin)}&destination=${encodeURIComponent(data.destination)}" target="_blank" class="btn btn-outline">
+                  <i class="fas fa-external-link-alt"></i> Open Direct Route
+                </a>
+              </div>
+            `;
           return;
         }
 
         if (!json.stops || json.stops.length === 0) {
-          resultDiv.innerHTML = '<strong>No good stops found.</strong>';
+            resultDiv.innerHTML = `
+              <div class="result-error">
+                <i class="fas fa-exclamation-triangle"></i>
+                <h3>No stops found</h3>
+                <p>Try adjusting your search criteria or location.</p>
+              </div>
+            `;
         } else {
-          let html = '<h3>Best Stops Found:</h3>';
+          let html = '<div class="results-header"><h3><i class="fas fa-map-marked-alt"></i> Best Stops Found</h3></div>';
+          html += '<div class="stops-grid">';
+          
           json.stops.forEach(({ keyword, stop }) => {
             html += `
-              <div class="result-card">
-                <strong>${keyword}:</strong> ${stop.name}<br>
-                Lat/Lng: ${stop.location.lat}, ${stop.location.lng}<br>
-                Extra Time: ${Math.round(stop.detourSeconds / 60)} min<br><br>
+              <div class="stop-card">
+                <div class="stop-header">
+                  <h4>${keyword}</h4>
+                  <span class="detour-time">+${Math.round(stop.detourSeconds / 60)} min</span>
+                </div>
+                <div class="stop-details">
+                  <p class="stop-name">${stop.name}</p>
+                  <p class="stop-location">${stop.location.lat}, ${stop.location.lng}</p>
+                </div>
                 ${!stop.isAtDestination ? `
-                  <a href="${json.mapsLink}" target="_blank">
-                    🗭 Open Route in Google Maps
-                  </a><br>
+                  <a href="${json.mapsLink}" target="_blank" class="btn btn-primary btn-small">
+                    <i class="fas fa-external-link-alt"></i> View Route
+                  </a>
                 ` : `
-                  <em>Note: This stop is already at your destination.</em><br>
+                  <span class="at-destination">At destination</span>
                 `}
               </div>
             `;
           });
 
+          html += '</div>';
+
           const fullRouteLink = json.mapsLink;
           html += `
-            <hr>
             <div class="route-summary">
-              <strong>Optimized Route with All Stops:</strong><br>
-              <a href="${fullRouteLink}" target="_blank">🗭 Open Full Route in Google Maps</a>
-              ${Array.isArray(json.orderedStops) && json.orderedStops.length ? `<div style="margin-top:8px;font-size:0.95rem;opacity:0.9;">Order: ${json.orderedStops.join(' → ')}</div>` : ''}
+              <h4><i class="fas fa-route"></i> Complete Route</h4>
+              <a href="${fullRouteLink}" target="_blank" class="btn btn-primary">
+                <i class="fas fa-external-link-alt"></i> Open Full Route in Google Maps
+              </a>
+              ${Array.isArray(json.orderedStops) && json.orderedStops.length ? `
+                <div class="route-order">
+                  <strong>Stop Order:</strong> ${json.orderedStops.join(' → ')}
+                </div>
+              ` : ''}
             </div>
           `;
           resultDiv.innerHTML = html;
         }
+        }
       } catch (err) {
-        console.error(err);
-        resultDiv.innerHTML = '<strong>Error occurred. Try again.</strong>';
+        console.error('Form submission error:', err);
+        resultDiv.innerHTML = `
+          <div class="result-error">
+            <i class="fas fa-exclamation-circle"></i>
+            <h3>Error occurred</h3>
+            <p>${err.message || 'Please try again or check your connection.'}</p>
+          </div>
+        `;
+      } finally {
+        loadingOverlay.style.display = 'none';
       }
-    });
-
-    function initAutocomplete() {
-      if (typeof google !== 'object' || typeof google.maps !== 'object') return;
-      new google.maps.places.Autocomplete(document.getElementById('origin'), { types: ['geocode'] });
-      new google.maps.places.Autocomplete(document.getElementById('destination'), { types: ['geocode'] });
+        });
+      } else {
+        console.error('Form element not found!');
+      }
     }
 
+    // User location for biasing search results
+    let userLocation = null;
+    let locationPermissionGranted = false;
+
+    // Get user's current location
+    function getUserLocation() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) {
+          console.warn('Geolocation is not supported by this browser');
+          resolve(null);
+          return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            userLocation = {
+              lat: position.coords.latitude,
+              lng: position.coords.longitude
+            };
+            locationPermissionGranted = true;
+            console.log('User location obtained:', userLocation);
+            resolve(userLocation);
+          },
+          (error) => {
+            console.warn('Geolocation error:', error.message);
+            locationPermissionGranted = false;
+            resolve(null);
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 300000 // 5 minutes
+          }
+        );
+      });
+    }
+
+    // Google Maps Autocomplete
+    function initAutocomplete() {
+      if (typeof google !== 'object' || typeof google.maps !== 'object') return;
+      
+      // Get user location first, then initialize autocomplete
+      getUserLocation().then(() => {
+        // Enhanced autocomplete for origin with businesses and addresses
+        const originAutocomplete = new google.maps.places.Autocomplete(document.getElementById('origin'), { 
+          types: ['establishment', 'geocode'],
+          fields: ['name', 'formatted_address', 'place_id', 'geometry'],
+          ...(userLocation && { 
+            location: new google.maps.LatLng(userLocation.lat, userLocation.lng),
+            radius: 50000 // 50km radius for biasing
+          })
+        });
+        
+        // Enhanced autocomplete for destination with businesses and addresses
+        const destinationAutocomplete = new google.maps.places.Autocomplete(document.getElementById('destination'), { 
+          types: ['establishment', 'geocode'],
+          fields: ['name', 'formatted_address', 'place_id', 'geometry'],
+          ...(userLocation && { 
+            location: new google.maps.LatLng(userLocation.lat, userLocation.lng),
+            radius: 100000 // 100km radius for destination (wider search)
+          })
+        });
+
+        // Add custom styling and behavior for origin
+        setupAutocompleteBehavior(originAutocomplete, 'origin');
+        
+        // Add custom styling and behavior for destination
+        setupAutocompleteBehavior(destinationAutocomplete, 'destination');
+
+        // Show location status to user
+        updateLocationStatus();
+      });
+    }
+
+    function updateLocationStatus() {
+      const statusElement = document.getElementById('location-status');
+      if (statusElement) {
+        if (locationPermissionGranted && userLocation) {
+          statusElement.innerHTML = '<i class="fas fa-map-marker-alt"></i> Showing results based on your location';
+          statusElement.className = 'location-status active';
+        } else {
+          statusElement.innerHTML = '<i class="fas fa-map-marker-alt"></i> <a href="#" onclick="requestLocationPermission()">Enable location</a> for nearby results';
+          statusElement.className = 'location-status inactive';
+        }
+      }
+    }
+
+    function requestLocationPermission() {
+      getUserLocation().then((location) => {
+        if (location) {
+          // Reinitialize autocomplete with new location
+          initAutocomplete();
+        }
+      });
+    }
+
+    // Use current location for origin
+    function useMyLocation() {
+      const locationBtn = document.getElementById('useMyLocationBtn');
+      const originInput = document.getElementById('origin');
+      
+      // Show loading state
+      locationBtn.disabled = true;
+      locationBtn.classList.add('loading');
+      locationBtn.innerHTML = '<i class="fas fa-spinner"></i>';
+      
+      if (!navigator.geolocation) {
+        alert('Geolocation is not supported by this browser');
+        resetLocationButton();
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          
+          // Store coordinates in the input dataset
+          originInput.dataset.placeLat = lat;
+          originInput.dataset.placeLng = lng;
+          originInput.dataset.placeName = 'My Location';
+          originInput.dataset.placeAddress = 'Current Location';
+          
+          // Update the input display
+          originInput.value = 'My Location';
+          originInput.classList.add('my-location');
+          
+          // Show clear button and hide location button
+          document.getElementById('clearLocationBtn').style.display = 'flex';
+          document.getElementById('useMyLocationBtn').style.display = 'none';
+          
+          // Update user location for biasing if not already set
+          if (!userLocation) {
+            userLocation = { lat, lng };
+            locationPermissionGranted = true;
+            updateLocationStatus();
+          }
+          
+          // Reset button state
+          resetLocationButton();
+          
+          console.log('Location set for origin:', { lat, lng });
+        },
+        (error) => {
+          console.error('Geolocation error:', error);
+          let errorMessage = 'Unable to get your location. ';
+          switch(error.code) {
+            case error.PERMISSION_DENIED:
+              errorMessage += 'Please allow location access and try again.';
+              break;
+            case error.POSITION_UNAVAILABLE:
+              errorMessage += 'Location information is unavailable.';
+              break;
+            case error.TIMEOUT:
+              errorMessage += 'Location request timed out.';
+              break;
+            default:
+              errorMessage += 'An unknown error occurred.';
+              break;
+          }
+          alert(errorMessage);
+          resetLocationButton();
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0 // Don't use cached location
+        }
+      );
+    }
+
+    function resetLocationButton() {
+      const locationBtn = document.getElementById('useMyLocationBtn');
+      locationBtn.disabled = false;
+      locationBtn.classList.remove('loading');
+      locationBtn.innerHTML = '<i class="fas fa-crosshairs"></i>';
+    }
+
+    function clearMyLocation() {
+      const originInput = document.getElementById('origin');
+      const clearBtn = document.getElementById('clearLocationBtn');
+      const locationBtn = document.getElementById('useMyLocationBtn');
+      
+      // Clear the input and dataset
+      originInput.value = '';
+      originInput.classList.remove('my-location');
+      delete originInput.dataset.placeLat;
+      delete originInput.dataset.placeLng;
+      delete originInput.dataset.placeName;
+      delete originInput.dataset.placeAddress;
+      
+      // Show location button and hide clear button
+      locationBtn.style.display = 'flex';
+      clearBtn.style.display = 'none';
+      
+      console.log('Location cleared for origin');
+    }
+
+    function setupAutocompleteBehavior(autocomplete, fieldId) {
+      const input = document.getElementById(fieldId);
+      const pacContainer = document.querySelector('.pac-container');
+      
+      // Listen for place selection
+      autocomplete.addListener('place_changed', function() {
+        const place = autocomplete.getPlace();
+        
+        if (!place.geometry || !place.geometry.location) {
+          console.warn('No details available for input: ' + place.name);
+          return;
+        }
+
+        // Calculate distance from user location if available
+        let distanceText = '';
+        if (userLocation) {
+          const distance = calculateDistance(
+            userLocation.lat, userLocation.lng,
+            place.geometry.location.lat(), place.geometry.location.lng()
+          );
+          distanceText = distance < 1 ? `${Math.round(distance * 1000)}m away` : `${distance.toFixed(1)}km away`;
+        }
+
+        // Format the display text to show both business name and address
+        let displayText = '';
+        if (place.name && place.formatted_address) {
+          // If it's a business, show "Business Name - Address"
+          if (place.types && place.types.includes('establishment')) {
+            displayText = `${place.name} - ${place.formatted_address}`;
+            if (distanceText) displayText += ` (${distanceText})`;
+          } else {
+            // If it's just an address, show the formatted address
+            displayText = place.formatted_address;
+            if (distanceText) displayText += ` (${distanceText})`;
+          }
+        } else if (place.formatted_address) {
+          displayText = place.formatted_address;
+          if (distanceText) displayText += ` (${distanceText})`;
+        } else {
+          displayText = place.name || input.value;
+        }
+
+        // Update the input with the formatted text
+        input.value = displayText;
+        
+        // Store the place details for later use
+        input.dataset.placeId = place.place_id || '';
+        input.dataset.placeName = place.name || '';
+        input.dataset.placeAddress = place.formatted_address || '';
+        input.dataset.placeLat = place.geometry.location.lat();
+        input.dataset.placeLng = place.geometry.location.lng();
+      });
+
+      // Customize the dropdown appearance
+      google.maps.event.addListener(autocomplete, 'place_changed', function() {
+        setTimeout(() => {
+          const pacItems = document.querySelectorAll('.pac-item');
+          pacItems.forEach(item => {
+            // Add custom styling to make business names more prominent
+            const itemText = item.textContent;
+            if (itemText.includes(' - ')) {
+              const parts = itemText.split(' - ');
+              if (parts.length >= 2) {
+                const businessName = parts[0];
+                const address = parts.slice(1).join(' - ');
+                
+                // Check if there's distance info in parentheses
+                const distanceMatch = address.match(/\(([^)]+)\)$/);
+                let cleanAddress = address;
+                let distanceInfo = '';
+                
+                if (distanceMatch) {
+                  cleanAddress = address.replace(/\([^)]+\)$/, '').trim();
+                  distanceInfo = distanceMatch[1];
+                }
+                
+                item.innerHTML = `
+                  <div style="font-weight: 600; color: #1f2937;">${businessName}</div>
+                  <div style="font-size: 0.875rem; color: #6b7280; margin-top: 2px;">${cleanAddress}</div>
+                  ${distanceInfo ? `<div style="font-size: 0.75rem; color: #3b82f6; margin-top: 2px; font-weight: 500;">${distanceInfo}</div>` : ''}
+                `;
+              }
+            }
+          });
+        }, 100);
+      });
+    }
+
+    // Calculate distance between two coordinates using Haversine formula
+    function calculateDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371; // Radius of the Earth in kilometers
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = 
+        Math.sin(dLat/2) * Math.sin(dLat/2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+        Math.sin(dLon/2) * Math.sin(dLon/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      const distance = R * c; // Distance in kilometers
+      return distance;
+    }
+
+    // Event listeners
     document.getElementById('origin').addEventListener('blur', () => {
-      const origin = document.getElementById('origin').value.trim();
-      const destination = document.getElementById('destination').value.trim();
+      const cleanDisplayText = (text) => text.replace(/\s*\([^)]*\)$/, '').trim();
+      const origin = cleanDisplayText(document.getElementById('origin').value.trim());
+      const destination = cleanDisplayText(document.getElementById('destination').value.trim());
       if (origin && destination) {
         checkDistanceAndTogglePreferences(origin, destination);
       }
     });
+    
     document.getElementById('destination').addEventListener('blur', () => {
-      const origin = document.getElementById('origin').value.trim();
-      const destination = document.getElementById('destination').value.trim();
+      const cleanDisplayText = (text) => text.replace(/\s*\([^)]*\)$/, '').trim();
+      const origin = cleanDisplayText(document.getElementById('origin').value.trim());
+      const destination = cleanDisplayText(document.getElementById('destination').value.trim());
       if (origin && destination) {
         checkDistanceAndTogglePreferences(origin, destination);
       }
     });
 
+    // Navigation event listeners
+    document.querySelectorAll('.nav-link').forEach(link => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        const page = link.dataset.page;
+        showPage(page);
+        // Close mobile menu after navigation
+        closeMobileMenu();
+      });
+    });
+
+    document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+    document.getElementById('userMenuToggle').addEventListener('click', toggleUserMenu);
+    document.getElementById('mobileMenuToggle').addEventListener('click', toggleMobileMenu);
+
+    // Initialize
     window.initAutocomplete = initAutocomplete;
     window.onload = () => {
+      console.log('Window loaded - starting initialization');
       getOrCreateDeviceId();
       initAutocomplete();
+      initFormSubmission(); // Initialize form submission
+      checkAuthStatus(); // Check authentication status on page load
+      
+      // Check if we need to navigate to a specific section
+      const targetSection = localStorage.getItem('targetSection');
+      if (targetSection) {
+        // Clear the target section
+        localStorage.removeItem('targetSection');
+        // Navigate to the target section
+        setTimeout(() => {
+          showPage(targetSection);
+        }, 100); // Small delay to ensure page is fully loaded
+      }
+      
+      // Load saved theme
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme === 'dark') {
+        document.body.classList.add('dark-theme');
+        document.getElementById('themeToggle').checked = true;
+      }
     };
   </script>
 
   <!-- IMPORTANT: Use a browser key restricted by HTTP referrer. Replace below. -->
+
   <script
-    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDrhkska49ZGhhPq_jRABzZeQlAbocmcJw&libraries=places&callback=initAutocomplete"
+    src="/api/maps/js"
     async
     defer
   ></script>
 </body>
 </html>
-
-
-
-
-

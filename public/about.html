@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>About Us - Smart Stop Assistant</title>
+  <link rel="stylesheet" href="styles/styles.css?v=20250928">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="container">
+      <div class="header-content">
+        <a href="home" class="logo">
+          <i class="fas fa-route"></i>
+          <span>Smart Stop</span>
+        </a>
+        
+        <nav class="nav">
+          <a href="home" class="nav-link">
+            <i class="fas fa-home"></i>
+            <span>Home</span>
+          </a>
+          <a href="home" class="nav-link" onclick="navigateToSection('history')">
+            <i class="fas fa-history"></i>
+            <span>History</span>
+          </a>
+          <a href="home" class="nav-link" onclick="navigateToSection('account')">
+            <i class="fas fa-user"></i>
+            <span>Account</span>
+          </a>
+          <a href="home" class="nav-link" onclick="navigateToSection('settings')">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+          </a>
+        </nav>
+        
+        <div class="header-actions">
+          <button class="theme-toggle" onclick="toggleTheme()">
+            <i class="fas fa-moon"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main">
+    <div class="container">
+      <!-- Hero Section -->
+      <section class="about-hero">
+        <div class="hero-content">
+          <div class="hero-badge">
+            <i class="fas fa-route"></i>
+            <span>About Smart Stop</span>
+          </div>
+          <h1>Revolutionizing Travel with Intelligent Route Planning</h1>
+          <p class="hero-description">We're on a mission to eliminate the guesswork from travel and help people discover amazing places while saving time on their journeys.</p>
+          <div class="hero-stats">
+            <div class="stat">
+              <div class="stat-number">10,000+</div>
+              <div class="stat-label">Routes Optimized</div>
+            </div>
+            <div class="stat">
+              <div class="stat-number">50+</div>
+              <div class="stat-label">Countries Supported</div>
+            </div>
+            <div class="stat">
+              <div class="stat-number">99.7%</div>
+              <div class="stat-label">Success Rate</div>
+            </div>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <div class="route-animation">
+            <div class="route-line"></div>
+            <div class="stop-point stop-1">
+              <i class="fas fa-map-marker-alt"></i>
+            </div>
+            <div class="stop-point stop-2">
+              <i class="fas fa-coffee"></i>
+            </div>
+            <div class="stop-point stop-3">
+              <i class="fas fa-gas-pump"></i>
+            </div>
+            <div class="stop-point stop-4">
+              <i class="fas fa-flag-checkered"></i>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Our Story Section -->
+      <section class="story-section">
+        <div class="section-header">
+          <h2>Our Story</h2>
+          <p>Born from the frustration of inefficient travel</p>
+        </div>
+        
+        <div class="story-timeline">
+          <div class="timeline-item">
+            <div class="timeline-marker">
+              <i class="fas fa-lightbulb"></i>
+            </div>
+            <div class="timeline-content">
+              <h3>The Problem</h3>
+              <p>We noticed that most people waste time and miss opportunities during their travels because they don't know where to stop along their route. Traditional navigation apps only show the fastest path, not the most interesting one.</p>
+            </div>
+          </div>
+          
+          <div class="timeline-item">
+            <div class="timeline-marker">
+              <i class="fas fa-cogs"></i>
+            </div>
+            <div class="timeline-content">
+              <h3>The Solution</h3>
+              <p>We developed an intelligent system that intelligently finds the best stops while minimizing detour time. Our dual algorithm system adapts to different trip lengths for optimal results.</p>
+            </div>
+          </div>
+          
+          <div class="timeline-item">
+            <div class="timeline-marker">
+              <i class="fas fa-rocket"></i>
+            </div>
+            <div class="timeline-content">
+              <h3>The Result</h3>
+              <p>Users now save time, discover new places, and have more enjoyable journeys with our optimized routes. We've helped thousands of travelers make the most of every trip.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mission Section -->
+      <section class="mission-section">
+        <div class="mission-grid">
+          <div class="mission-card">
+            <div class="mission-icon">
+              <i class="fas fa-clock"></i>
+            </div>
+            <h3>Save Time</h3>
+            <p>Minimize detour time while finding the best stops along your route</p>
+          </div>
+          
+          <div class="mission-card">
+            <div class="mission-icon">
+              <i class="fas fa-map-marked-alt"></i>
+            </div>
+            <h3>Discover Places</h3>
+            <p>Find hidden gems and popular spots you might otherwise miss</p>
+          </div>
+          
+          <div class="mission-card">
+            <div class="mission-icon">
+              <i class="fas fa-leaf"></i>
+            </div>
+            <h3>Reduce Waste</h3>
+            <p>Optimize routes to reduce fuel consumption and environmental impact</p>
+          </div>
+          
+          <div class="mission-card">
+            <div class="mission-icon">
+              <i class="fas fa-smile"></i>
+            </div>
+            <h3>Enhance Experience</h3>
+            <p>Turn every trip into an opportunity for discovery and enjoyment</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Technology Section -->
+      <section class="tech-section">
+        <div class="section-header">
+          <h2>Powered by Advanced Technology</h2>
+          <p>Cutting-edge algorithms meet real-world travel needs</p>
+        </div>
+        
+        <div class="tech-showcase">
+          <div class="tech-feature">
+            <div class="tech-visual">
+              <div class="algorithm-demo">
+                <div class="algo-step">
+                  <span class="step-number">1</span>
+                  <span class="step-text">Input Journey</span>
+                </div>
+                <div class="algo-arrow">→</div>
+                <div class="algo-step">
+                  <span class="step-number">2</span>
+                  <span class="step-text">Smart Analysis</span>
+                </div>
+                <div class="algo-arrow">→</div>
+                <div class="algo-step">
+                  <span class="step-number">3</span>
+                  <span class="step-text">Optimization</span>
+                </div>
+                <div class="algo-arrow">→</div>
+                <div class="algo-step">
+                  <span class="step-number">4</span>
+                  <span class="step-text">Smart Route</span>
+                </div>
+              </div>
+            </div>
+            <div class="tech-content">
+              <h3>Dual Algorithm System</h3>
+              <p>We use different optimization strategies for short trips (≤30km) and long journeys (>30km) to ensure the best results for every type of travel.</p>
+              <ul class="tech-list">
+                <li><i class="fas fa-check"></i> System 1: Origin-based optimization for short trips</li>
+                <li><i class="fas fa-check"></i> System 2: Segment-aware optimization for long journeys</li>
+                <li><i class="fas fa-check"></i> Real-time business hours and availability</li>
+                <li><i class="fas fa-check"></i> Google Maps integration for accurate data</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Values Section -->
+      <section class="values-section">
+        <div class="section-header">
+          <h2>Our Values</h2>
+          <p>What drives us every day</p>
+        </div>
+        
+        <div class="values-grid">
+          <div class="value-card">
+            <div class="value-icon">
+              <i class="fas fa-users"></i>
+            </div>
+            <h3>User-Centric</h3>
+            <p>Every feature is designed with the user experience in mind. We listen to feedback and continuously improve.</p>
+          </div>
+          
+          <div class="value-card">
+            <div class="value-icon">
+              <i class="fas fa-shield-alt"></i>
+            </div>
+            <h3>Privacy First</h3>
+            <p>Your data is protected with industry-leading security measures and GDPR compliance.</p>
+          </div>
+          
+          <div class="value-card">
+            <div class="value-icon">
+              <i class="fas fa-chart-line"></i>
+            </div>
+            <h3>Continuous Improvement</h3>
+            <p>We regularly update our algorithms based on user feedback and performance data.</p>
+          </div>
+          
+          <div class="value-card">
+            <div class="value-icon">
+              <i class="fas fa-globe"></i>
+            </div>
+            <h3>Global Reach</h3>
+            <p>Supporting travelers worldwide with comprehensive location data and multi-language support.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-section">
+          <div class="footer-logo">
+            <i class="fas fa-route"></i>
+            <span>Smart Stop</span>
+          </div>
+          <p>Intelligent route planning powered by advanced algorithms</p>
+        </div>
+        
+        <div class="footer-section">
+          <h4>Product</h4>
+          <ul>
+            <li><a href="features">Features</a></li>
+            <li><a href="#pricing">Pricing</a></li>
+            <li><a href="#api">API</a></li>
+          </ul>
+        </div>
+        
+        <div class="footer-section">
+          <h4>Support</h4>
+          <ul>
+            <li><a href="#help">Help Center</a></li>
+            <li><a href="#contact">Contact Us</a></li>
+            <li><a href="#status">Status</a></li>
+          </ul>
+        </div>
+        
+        <div class="footer-section">
+          <h4>Company</h4>
+          <ul>
+            <li><a href="about">About</a></li>
+            <li><a href="privacy">Privacy</a></li>
+            <li><a href="terms">Terms</a></li>
+          </ul>
+        </div>
+      </div>
+      
+      <div class="footer-bottom">
+        <p>&copy; 2024 Smart Stop Assistant. All rights reserved.</p>
+        <div class="social-links">
+          <a href="#"><i class="fab fa-twitter"></i></a>
+          <a href="#"><i class="fab fa-facebook"></i></a>
+          <a href="#"><i class="fab fa-linkedin"></i></a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script>
+    // Theme toggle
+    function toggleTheme() {
+      document.body.classList.toggle('dark-theme');
+      const isDark = document.body.classList.contains('dark-theme');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      
+      const icon = document.querySelector('.theme-toggle i');
+      icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+    }
+
+    // Navigate to specific section in main app
+    function navigateToSection(section) {
+      // Store the target section in localStorage
+      localStorage.setItem('targetSection', section);
+      // Navigate to home page
+      window.location.href = 'home';
+    }
+
+    // Load theme on page load
+    window.onload = function() {
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme === 'dark') {
+        document.body.classList.add('dark-theme');
+        const icon = document.querySelector('.theme-toggle i');
+        icon.className = 'fas fa-sun';
+      }
+    };
+  </script>
+</body>
+</html>

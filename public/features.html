@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Features - Smart Stop Assistant</title>
+  <link rel="stylesheet" href="styles/styles.css?v=20250928">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="container">
+      <div class="header-content">
+        <a href="home" class="logo">
+          <i class="fas fa-route"></i>
+          <span>Smart Stop</span>
+        </a>
+        
+        <nav class="nav">
+          <a href="home" class="nav-link">
+            <i class="fas fa-home"></i>
+            <span>Home</span>
+          </a>
+          <a href="home" class="nav-link" onclick="navigateToSection('history')">
+            <i class="fas fa-history"></i>
+            <span>History</span>
+          </a>
+          <a href="home" class="nav-link" onclick="navigateToSection('account')">
+            <i class="fas fa-user"></i>
+            <span>Account</span>
+          </a>
+          <a href="home" class="nav-link" onclick="navigateToSection('settings')">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+          </a>
+        </nav>
+        
+        <div class="header-actions">
+          <button class="theme-toggle" onclick="toggleTheme()">
+            <i class="fas fa-moon"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main">
+    <div class="container">
+      <!-- Hero Section -->
+      <section class="features-hero">
+        <div class="hero-content">
+          <div class="hero-badge">
+            <i class="fas fa-magic"></i>
+            <span>Powerful Features</span>
+          </div>
+          <h1>Everything You Need for Smart Travel</h1>
+          <p class="hero-description">Discover the comprehensive suite of features that make Smart Stop the ultimate travel companion for route optimization and discovery.</p>
+        </div>
+        <div class="hero-visual">
+          <div class="feature-preview">
+            <div class="preview-card">
+              <i class="fas fa-route"></i>
+              <span>Smart Routes</span>
+            </div>
+            <div class="preview-card">
+              <i class="fas fa-search"></i>
+              <span>Smart Discovery</span>
+            </div>
+            <div class="preview-card">
+              <i class="fas fa-clock"></i>
+              <span>Real-Time</span>
+            </div>
+            <div class="preview-card">
+              <i class="fas fa-mobile-alt"></i>
+              <span>Mobile Ready</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Feature Categories -->
+      <section class="feature-categories">
+        <div class="category-tabs">
+          <button class="tab-btn active" data-tab="core">Core Features</button>
+          <button class="tab-btn" data-tab="advanced">Advanced</button>
+          <button class="tab-btn" data-tab="integration">Integrations</button>
+        </div>
+
+        <!-- Core Features Tab -->
+        <div class="tab-content active" id="core">
+          <div class="feature-grid">
+            <div class="feature-card">
+              <div class="feature-header">
+                <div class="feature-icon">
+                  <i class="fas fa-route"></i>
+                </div>
+                <h3>Smart Route Optimization</h3>
+              </div>
+              <p>Advanced algorithms find the most efficient routes while minimizing detour time</p>
+              <div class="feature-details">
+                <div class="detail-item">
+                  <i class="fas fa-check-circle"></i>
+                  <span>Dual algorithm system for different trip types</span>
+                </div>
+                <div class="detail-item">
+                  <i class="fas fa-check-circle"></i>
+                  <span>Real-time traffic consideration</span>
+                </div>
+                <div class="detail-item">
+                  <i class="fas fa-check-circle"></i>
+                  <span>Minimal detour time calculation</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="feature-header">
+                <div class="feature-icon">
+                  <i class="fas fa-search"></i>
+                </div>
+                <h3>Intelligent Stop Discovery</h3>
+              </div>
+              <p>Find the perfect places to stop based on your preferences and location</p>
+              <div class="feature-details">
+                <div class="detail-item">
+                  <i class="fas fa-check-circle"></i>
+                  <span>Keyword-based search</span>
+                </div>
+                <div class="detail-item">
+                  <i class="fas fa-check-circle"></i>
+                  <span>Rating and quality filters</span>
+                </div>
+                <div class="detail-item">
+                  <i class="fas fa-check-circle"></i>
+                  <span>Business hours verification</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="feature-header">
+                <div class="feature-icon">
+                  <i class="fas fa-map-marked-alt"></i>
+                </div>
+                <h3>Multi-Destination Planning</h3>
+              </div>
+              <p>Plan complex journeys with multiple stops and destinations</p>
+              <div class="feature-details">
+                <div class="detail-item">
+                  <i class="fas fa-check-circle"></i>
+                  <span>Multiple destination support</span>
+                </div>
+                <div class="detail-item">
+                  <i class="fas fa-check-circle"></i>
+                  <span>Segment-based optimization</span>
+                </div>
+                <div class="detail-item">
+                  <i class="fas fa-check-circle"></i>
+                  <span>Flexible route planning</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="feature-header">
+                <div class="feature-icon">
+                  <i class="fas fa-clock"></i>
+                </div>
+                <h3>Real-Time Updates</h3>
+              </div>
+              <p>Get live information about business hours, availability, and current status</p>
+              <div class="feature-details">
+                <div class="detail-item">
+                  <i class="fas fa-check-circle"></i>
+                  <span>Live business hours</span>
+                </div>
+                <div class="detail-item">
+                  <i class="fas fa-check-circle"></i>
+                  <span>Current availability status</span>
+                </div>
+                <div class="detail-item">
+                  <i class="fas fa-check-circle"></i>
+                  <span>Real-time traffic data</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Advanced Features Tab -->
+        <div class="tab-content" id="advanced">
+          <div class="advanced-showcase">
+            <div class="showcase-header">
+              <h2>Advanced Algorithm Technology</h2>
+              <p>Sophisticated optimization engines for complex travel scenarios</p>
+            </div>
+            
+            <div class="algorithm-comparison">
+              <div class="algo-card">
+                <div class="algo-header">
+                  <h3>System 1: Short Trips</h3>
+                  <span class="algo-badge">≤30km</span>
+                </div>
+                <div class="algo-features">
+                  <div class="algo-feature">
+                    <i class="fas fa-bullseye"></i>
+                    <span>Origin-based optimization</span>
+                  </div>
+                  <div class="algo-feature">
+                    <i class="fas fa-search"></i>
+                    <span>Radial search pattern</span>
+                  </div>
+                  <div class="algo-feature">
+                    <i class="fas fa-clock"></i>
+                    <span>Fast computation</span>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="algo-card">
+                <div class="algo-header">
+                  <h3>System 2: Long Journeys</h3>
+                  <span class="algo-badge">>30km</span>
+                </div>
+                <div class="algo-features">
+                  <div class="algo-feature">
+                    <i class="fas fa-route"></i>
+                    <span>Segment-aware optimization</span>
+                  </div>
+                  <div class="algo-feature">
+                    <i class="fas fa-brain"></i>
+                    <span>Beam search algorithm</span>
+                  </div>
+                  <div class="algo-feature">
+                    <i class="fas fa-expand-arrows-alt"></i>
+                    <span>Dynamic radius expansion</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+
+        <!-- Integrations Tab -->
+        <div class="tab-content" id="integration">
+          <div class="integration-showcase">
+            <div class="integration-header">
+              <h2>Seamless Integrations</h2>
+              <p>Connected with the tools and services you use</p>
+            </div>
+            
+            <div class="integration-grid">
+              <div class="integration-card">
+                <div class="integration-logo">
+                  <i class="fab fa-google"></i>
+                </div>
+                <h3>Google Maps</h3>
+                <p>Full integration with Google's mapping and places data</p>
+                <ul class="integration-list">
+                  <li>Directions API for route calculation</li>
+                  <li>Places API for location discovery</li>
+                  <li>Geocoding for address conversion</li>
+                  <li>Time Zone API for accurate timing</li>
+                </ul>
+              </div>
+              
+              <div class="integration-card">
+                <div class="integration-logo">
+                  <i class="fas fa-database"></i>
+                </div>
+                <h3>Real-Time Data</h3>
+                <p>Live information from multiple sources</p>
+                <ul class="integration-list">
+                  <li>Current business hours</li>
+                  <li>Live traffic conditions</li>
+                  <li>Real-time availability</li>
+                  <li>Updated ratings and reviews</li>
+                </ul>
+              </div>
+              
+              <div class="integration-card">
+                <div class="integration-logo">
+                  <i class="fas fa-shield-alt"></i>
+                </div>
+                <h3>Security & Privacy</h3>
+                <p>Enterprise-grade security and privacy protection</p>
+                <ul class="integration-list">
+                  <li>GDPR compliance</li>
+                  <li>Secure data transmission</li>
+                  <li>Optional user accounts</li>
+                  <li>Data encryption</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Performance Section -->
+      <section class="performance-section">
+        <div class="section-header">
+          <h2>Lightning-Fast Performance</h2>
+          <p>Built for speed and reliability</p>
+        </div>
+        
+        <div class="performance-metrics">
+          <div class="metric">
+            <div class="metric-value">2.3s</div>
+            <div class="metric-label">Average Response Time</div>
+          </div>
+          <div class="metric">
+            <div class="metric-value">99.7%</div>
+            <div class="metric-label">Success Rate</div>
+          </div>
+          <div class="metric">
+            <div class="metric-value">10,000+</div>
+            <div class="metric-label">Concurrent Users</div>
+          </div>
+          <div class="metric">
+            <div class="metric-value">200+</div>
+            <div class="metric-label">Countries Supported</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-section">
+          <div class="footer-logo">
+            <i class="fas fa-route"></i>
+            <span>Smart Stop</span>
+          </div>
+          <p>Intelligent route planning powered by advanced algorithms</p>
+        </div>
+        
+        <div class="footer-section">
+          <h4>Product</h4>
+          <ul>
+            <li><a href="features">Features</a></li>
+            <li><a href="#pricing">Pricing</a></li>
+            <li><a href="#api">API</a></li>
+          </ul>
+        </div>
+        
+        <div class="footer-section">
+          <h4>Support</h4>
+          <ul>
+            <li><a href="#help">Help Center</a></li>
+            <li><a href="#contact">Contact Us</a></li>
+            <li><a href="#status">Status</a></li>
+          </ul>
+        </div>
+        
+        <div class="footer-section">
+          <h4>Company</h4>
+          <ul>
+            <li><a href="about">About</a></li>
+            <li><a href="privacy">Privacy</a></li>
+            <li><a href="terms">Terms</a></li>
+          </ul>
+        </div>
+      </div>
+      
+      <div class="footer-bottom">
+        <p>&copy; 2024 Smart Stop Assistant. All rights reserved.</p>
+        <div class="social-links">
+          <a href="#"><i class="fab fa-twitter"></i></a>
+          <a href="#"><i class="fab fa-facebook"></i></a>
+          <a href="#"><i class="fab fa-linkedin"></i></a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script>
+    // Theme toggle
+    function toggleTheme() {
+      document.body.classList.toggle('dark-theme');
+      const isDark = document.body.classList.contains('dark-theme');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      
+      const icon = document.querySelector('.theme-toggle i');
+      icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+    }
+
+    // Navigate to specific section in main app
+    function navigateToSection(section) {
+      // Store the target section in localStorage
+      localStorage.setItem('targetSection', section);
+      // Navigate to home page
+      window.location.href = 'home';
+    }
+
+    // Tab functionality
+    document.addEventListener('DOMContentLoaded', function() {
+      const tabBtns = document.querySelectorAll('.tab-btn');
+      const tabContents = document.querySelectorAll('.tab-content');
+
+      tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          // Remove active class from all tabs and contents
+          tabBtns.forEach(b => b.classList.remove('active'));
+          tabContents.forEach(c => c.classList.remove('active'));
+
+          // Add active class to clicked tab and corresponding content
+          btn.classList.add('active');
+          const targetTab = btn.getAttribute('data-tab');
+          document.getElementById(targetTab).classList.add('active');
+        });
+      });
+    });
+
+    // Load theme on page load
+    window.onload = function() {
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme === 'dark') {
+        document.body.classList.add('dark-theme');
+        const icon = document.querySelector('.theme-toggle i');
+        icon.className = 'fas fa-sun';
+      }
+    };
+  </script>
+</body>
+</html>
