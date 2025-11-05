@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign Up - Smart Stop</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="styles/styles.css">
+</head>
+  <style>
+    /* SaaS-style signup page */
+    .signup-page {
+      min-height: 100vh;
+      display: flex;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .signup-page::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -50%;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+      animation: pulse 15s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.5; }
+      50% { transform: scale(1.1); opacity: 0.3; }
+    }
+
+    .signup-container {
+      display: flex;
+      width: 100%;
+      max-width: 1400px;
+      margin: auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Left side - Branding */
+    .signup-left {
+      flex: 1;
+      padding: 4rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      color: white;
+    }
+
+    .signup-logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 3rem;
+    }
+
+    .signup-logo i {
+      font-size: 2rem;
+    }
+
+    .signup-hero h1 {
+      font-size: 3rem;
+      font-weight: 800;
+      margin-bottom: 1.5rem;
+      line-height: 1.2;
+    }
+
+    .signup-hero p {
+      font-size: 1.25rem;
+      opacity: 0.9;
+      margin-bottom: 2rem;
+      line-height: 1.6;
+    }
+
+    .signup-features {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      margin-top: 2rem;
+    }
+
+    .signup-feature {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .signup-feature-icon {
+      width: 48px;
+      height: 48px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      flex-shrink: 0;
+    }
+
+    .signup-feature-text h3 {
+      font-size: 1.125rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+
+    .signup-feature-text p {
+      font-size: 0.875rem;
+      opacity: 0.8;
+      margin: 0;
+    }
+
+    /* Right side - Form */
+    .signup-right {
+      flex: 1;
+      padding: 4rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .signup-card {
+      background: white;
+      border-radius: 24px;
+      padding: 3rem;
+      width: 100%;
+      max-width: 500px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+
+    .signup-card-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .signup-card-header h2 {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 0.5rem;
+    }
+
+    .signup-card-header p {
+      color: var(--text-secondary);
+      font-size: 1rem;
+    }
+
+    /* Progress Steps */
+    .signup-progress {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .progress-step {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .progress-dot {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--bg-tertiary);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 0.875rem;
+      transition: all 0.3s;
+    }
+
+    .progress-dot.active {
+      background: var(--primary-color);
+      color: white;
+    }
+
+    .progress-dot.completed {
+      background: #10b981;
+      color: white;
+    }
+
+    .progress-line {
+      width: 60px;
+      height: 2px;
+      background: var(--bg-tertiary);
+      transition: all 0.3s;
+    }
+
+    .progress-line.completed {
+      background: #10b981;
+    }
+
+    /* Form Styles */
+    .signup-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .form-group label {
+      font-weight: 600;
+      color: var(--text-primary);
+      font-size: 0.875rem;
+    }
+
+    .form-group input {
+      padding: 0.875rem 1rem;
+      border: 2px solid var(--border-color);
+      border-radius: 12px;
+      font-size: 1rem;
+      transition: all 0.2s;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+
+    .form-group input.error {
+      border-color: #ef4444;
+    }
+
+    .form-error {
+      color: #ef4444;
+      font-size: 0.875rem;
+      margin-top: 0.25rem;
+    }
+
+    .btn-signup {
+      padding: 1rem;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      margin-top: 1rem;
+    }
+
+    .btn-signup:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-signup:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .signup-divider {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin: 1.5rem 0;
+    }
+
+    .signup-divider::before,
+    .signup-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border-color);
+    }
+
+    .signup-divider span {
+      color: var(--text-muted);
+      font-size: 0.875rem;
+    }
+
+    .signup-footer {
+      text-align: center;
+      margin-top: 1.5rem;
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+    }
+
+    .signup-footer a {
+      color: var(--primary-color);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .signup-footer a:hover {
+      text-decoration: underline;
+    }
+
+    /* Modal styles */
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal-content {
+      background: white;
+      border-radius: 12px;
+      padding: 2rem;
+      width: 90%;
+      max-width: 400px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      color: #1a1a1a;
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+      color: #666;
+      padding: 0;
+      width: 30px;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close:hover {
+      color: #333;
+    }
+
+    .modal-footer {
+      text-align: center;
+      margin-top: 1rem;
+      color: #666;
+    }
+
+    .modal-footer a {
+      color: #667eea;
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .modal-footer a:hover {
+      text-decoration: underline;
+    }
+
+    /* Plan Summary */
+    .plan-summary {
+      background: var(--bg-secondary);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .plan-summary-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .plan-summary-header h3 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .plan-badge {
+      padding: 0.25rem 0.75rem;
+      background: var(--primary-color);
+      color: white;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .plan-price {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: 0.5rem;
+    }
+
+    .plan-price span {
+      font-size: 1rem;
+      font-weight: 400;
+      color: var(--text-secondary);
+    }
+
+    .plan-features {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+
+    .plan-feature-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+    }
+
+    .plan-feature-item i {
+      color: #10b981;
+    }
+
+    /* Loading State */
+    .loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+
+    .loading-overlay.show {
+      display: flex;
+    }
+
+    .loading-content {
+      background: white;
+      padding: 2rem;
+      border-radius: 16px;
+      text-align: center;
+    }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid var(--bg-tertiary);
+      border-top-color: var(--primary-color);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 1rem;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .signup-left {
+        display: none;
+      }
+
+      .signup-right {
+        flex: 1;
+        padding: 2rem 1rem;
+      }
+
+      .signup-card {
+        padding: 2rem;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .signup-card {
+        padding: 1.5rem;
+      }
+
+      .signup-card-header h2 {
+        font-size: 1.5rem;
+      }
+
+      .progress-line {
+        width: 40px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="signup-page">
+    <div class="signup-container">
+      <!-- Left Side - Branding -->
+      <div class="signup-left">
+        <div class="signup-logo">
+          <i class="fas fa-route"></i>
+          <span>Smart Stop</span>
+        </div>
+        
+        <div class="signup-hero">
+          <h1>Start Planning Smarter Routes Today</h1>
+          <p>Join thousands of users who are saving time and discovering amazing stops along their journeys.</p>
+        </div>
+
+        <div class="signup-features">
+          <div class="signup-feature">
+            <div class="signup-feature-icon">
+              <i class="fas fa-bolt"></i>
+            </div>
+            <div class="signup-feature-text">
+              <h3>Instant Optimization</h3>
+              <p>Get the best route with perfect stops in seconds</p>
+            </div>
+          </div>
+
+          <div class="signup-feature">
+            <div class="signup-feature-icon">
+              <i class="fas fa-map-marked-alt"></i>
+            </div>
+            <div class="signup-feature-text">
+              <h3>Multi-Destination Support</h3>
+              <p>Plan complex trips with multiple stops effortlessly</p>
+            </div>
+          </div>
+
+          <div class="signup-feature">
+            <div class="signup-feature-icon">
+              <i class="fas fa-chart-line"></i>
+            </div>
+            <div class="signup-feature-text">
+              <h3>Trip Analytics</h3>
+              <p>Track your journeys and optimize your travel patterns</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Side - Form -->
+      <div class="signup-right">
+        <div class="signup-card">
+          <!-- Progress Steps -->
+          <div class="signup-progress">
+            <div class="progress-step">
+              <div class="progress-dot active" id="step1Dot">1</div>
+            </div>
+            <div class="progress-line" id="progressLine"></div>
+            <div class="progress-step">
+              <div class="progress-dot" id="step2Dot">2</div>
+            </div>
+          </div>
+
+          <!-- Step 1: Registration -->
+          <div id="step1" class="signup-step">
+            <div class="signup-card-header">
+              <h2>Create Your Account</h2>
+              <p>Start with a free account, upgrade anytime</p>
+            </div>
+
+            <form id="signupForm" class="signup-form">
+              <div class="form-group">
+                <label for="name">Full Name</label>
+                <input type="text" id="name" name="name" required placeholder="John Doe">
+                <span class="form-error" id="nameError"></span>
+              </div>
+
+              <div class="form-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" name="email" required placeholder="john@example.com">
+                <span class="form-error" id="emailError"></span>
+              </div>
+
+              <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" required placeholder="At least 8 characters">
+                <span class="form-error" id="passwordError"></span>
+              </div>
+
+              <div class="form-group">
+                <label for="confirmPassword">Confirm Password</label>
+                <input type="password" id="confirmPassword" name="confirmPassword" required placeholder="Confirm your password">
+                <span class="form-error" id="confirmPasswordError"></span>
+              </div>
+
+              <button type="button" class="btn-signup" id="signupBtn">
+                <span id="signupBtnText">Create Account</span>
+              </button>
+            </form>
+
+            <div class="signup-footer">
+              Already have an account? <a href="#" onclick="showLoginModal(event)">Sign in</a>
+            </div>
+          </div>
+
+          <!-- Step 2: Billing -->
+          <div id="step2" class="signup-step" style="display: none;">
+            <div class="signup-card-header">
+              <h2>Complete Your Subscription</h2>
+              <p>Secure payment powered by Paddle</p>
+            </div>
+
+            <!-- Plan Summary -->
+            <div class="plan-summary" id="planSummary">
+              <!-- Will be populated dynamically -->
+            </div>
+
+            <button class="btn-signup" id="checkoutBtn">
+              <span>Proceed to Payment</span>
+            </button>
+
+            <div class="signup-divider">
+              <span>or</span>
+            </div>
+
+            <button class="btn-signup" id="skipBtn" style="background: var(--bg-tertiary); color: var(--text-primary);">
+              <span>Skip and Start with Free Plan</span>
+            </button>
+
+            <div class="signup-footer" style="margin-top: 2rem;">
+              <p style="font-size: 0.75rem; color: var(--text-muted);">
+                <i class="fas fa-lock"></i> Secure payment processing by Paddle
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-content">
+      <div class="spinner"></div>
+      <p>Processing...</p>
+    </div>
+  </div>
+
+  <script>
+    // Get plan from URL - Global variables
+    const urlParams = new URLSearchParams(window.location.search);
+    let planParam = urlParams.get('plan') || 'free';
+    
+    // Map price IDs to plan names
+    const priceToPlan = {
+      'pri_01k86ws324fsggp7ptwfb1hjy6': 'basic',
+      'pri_01k86wzcy8jy2qc9qabardwx7m': 'full'
+    };
+    
+    let selectedPlan = priceToPlan[planParam] || planParam;
+    const step = urlParams.get('step') || '1';
+    
+    // Show step 2 (billing) - MOVED UP TO PREVENT REFERENCE ERROR
+    function showStep2() {
+      // Update progress indicators
+      document.getElementById('step1Dot').classList.remove('active');
+      document.getElementById('step1Dot').classList.add('completed');
+      document.getElementById('progressLine').classList.add('completed');
+      document.getElementById('step2Dot').classList.add('active');
+      
+      // Show step 2, hide step 1
+      document.getElementById('step1').style.display = 'none';
+      document.getElementById('step2').style.display = 'block';
+      
+      // Populate plan summary
+      populatePlanSummary();
+    }
+
+    // Populate plan summary - MOVED UP TO PREVENT REFERENCE ERROR
+    function populatePlanSummary() {
+      console.log('populatePlanSummary called with selectedPlan:', selectedPlan);
+      const plan = PLANS[selectedPlan];
+      console.log('Plan object:', plan);
+      
+      if (!plan) {
+        console.error('Plan not found for selectedPlan:', selectedPlan);
+        return;
+      }
+      
+      const summaryHtml = `
+        <div class="plan-summary-header">
+          <h3>${plan.name} Plan</h3>
+          <span class="plan-badge">${selectedPlan === 'free' ? 'Free' : 'Popular'}</span>
+        </div>
+        <div class="plan-price">
+          ${plan.price}<span>${plan.period}</span>
+        </div>
+        <div class="plan-features">
+          ${plan.features.map(feature => `
+            <div class="plan-feature-item">
+              <i class="fas fa-check-circle"></i>
+              <span>${feature}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      
+      const summaryElement = document.getElementById('planSummary');
+      if (summaryElement) {
+        summaryElement.innerHTML = summaryHtml;
+      }
+      
+      // Hide checkout button for free plan
+      if (selectedPlan === 'free') {
+        document.getElementById('checkoutBtn').style.display = 'none';
+        document.querySelector('.signup-divider').style.display = 'none';
+        document.getElementById('skipBtn').textContent = 'Continue to Dashboard';
+      }
+    }
+
+    // Check if user is already logged in
+    const authToken = localStorage.getItem('authToken');
+    const currentUser = localStorage.getItem('currentUser');
+    
+    // If user is logged in or step=2, skip to step 2
+    if ((authToken && currentUser) || step === '2') {
+      showStep2();
+    }
+    
+    // Auto-start checkout logic moved to end of page after Paddle loads
+    
+    // Plan details
+    const PLANS = {
+      free: {
+        name: 'Free',
+        price: '€0',
+        period: '/month',
+        features: ['5 requests per month', '1 destination per trip', 'Basic support'],
+        paddleProductId: null
+      },
+      basic: {
+        name: 'Basic',
+        price: '€2.99',
+        period: '/month',
+        features: ['50 requests per month', 'Up to 3 destinations', 'Priority support', 'Trip history'],
+        paddleProductId: 'pri_01k86ws324fsggp7ptwfb1hjy6'
+      },
+      full: {
+        name: 'Full',
+        price: '€7.99',
+        period: '/month',
+        features: ['700 requests per month', 'Up to 10 destinations', 'Premium support', 'Advanced analytics'],
+        paddleProductId: 'pri_01k86wzcy8jy2qc9qabardwx7m'
+      }
+    };
+
+    // Device ID management
+    function getOrCreateDeviceId() {
+      let deviceId = localStorage.getItem('deviceId');
+      if (!deviceId) {
+        deviceId = crypto.randomUUID();
+        localStorage.setItem('deviceId', deviceId);
+      }
+      return deviceId;
+    }
+
+    // Paddle initialization is now handled by /scripts/paddle.js
+
+    // Step 1: Registration - Wait for DOM to be ready
+    document.addEventListener('DOMContentLoaded', function() {
+      const signupForm = document.getElementById('signupForm');
+      const signupBtn = document.getElementById('signupBtn');
+      
+      if (signupForm && signupBtn) {
+        signupBtn.addEventListener('click', async function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+      
+      // Clear previous errors
+      document.querySelectorAll('.form-error').forEach(el => el.textContent = '');
+      document.querySelectorAll('input').forEach(el => el.classList.remove('error'));
+      
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const confirmPassword = document.getElementById('confirmPassword').value;
+      
+      // Validation
+      let hasError = false;
+      
+      if (name.length < 2) {
+        document.getElementById('nameError').textContent = 'Name must be at least 2 characters';
+        document.getElementById('name').classList.add('error');
+        hasError = true;
+      }
+      
+      if (!email.includes('@')) {
+        document.getElementById('emailError').textContent = 'Please enter a valid email';
+        document.getElementById('email').classList.add('error');
+        hasError = true;
+      }
+      
+      if (password.length < 8) {
+        document.getElementById('passwordError').textContent = 'Password must be at least 8 characters';
+        document.getElementById('password').classList.add('error');
+        hasError = true;
+      }
+      
+      if (password !== confirmPassword) {
+        document.getElementById('confirmPasswordError').textContent = 'Passwords do not match';
+        document.getElementById('confirmPassword').classList.add('error');
+        hasError = true;
+      }
+      
+      if (hasError) return;
+      
+      // Show loading
+      const signupBtn = document.getElementById('signupBtn');
+      const signupBtnText = document.getElementById('signupBtnText');
+      signupBtn.disabled = true;
+      signupBtnText.textContent = 'Creating account...';
+      
+      try {
+        // Register user
+        const response = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Device-ID': getOrCreateDeviceId()
+          },
+          body: JSON.stringify({ name, email, password })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          // Store token
+          localStorage.setItem('authToken', data.token);
+          
+          // Move to step 2
+          showStep2();
+          
+          // Populate plan summary
+          populatePlanSummary();
+        } else {
+          // Show error
+          if (data.error.includes('email')) {
+            document.getElementById('emailError').textContent = data.error;
+            document.getElementById('email').classList.add('error');
+          } else {
+            alert(data.error || 'Registration failed. Please try again.');
+          }
+        }
+      } catch (error) {
+        console.error('Registration error:', error);
+        alert('An error occurred. Please try again.');
+      } finally {
+        signupBtn.disabled = false;
+        signupBtnText.textContent = 'Create Account';
+      }
+        });
+      }
+    });
+
+    // Functions already defined above
+
+    // Step 2: Checkout
+    document.getElementById('checkoutBtn').addEventListener('click', async function() {
+      const plan = PLANS[selectedPlan];
+      const authToken = localStorage.getItem('authToken');
+      
+      if (!authToken) {
+        alert('Session expired. Please refresh and try again.');
+        return;
+      }
+      
+      document.getElementById('loadingOverlay').classList.add('show');
+      
+      try {
+        // Validate tier before making request
+        if (!['basic', 'full'].includes(selectedPlan)) {
+          throw new Error('Invalid subscription tier');
+        }
+        
+        // Create checkout session
+        const response = await fetch('/api/subscription/checkout', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`,
+            'X-Device-ID': getOrCreateDeviceId()
+          },
+          body: JSON.stringify({ tier: selectedPlan })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          // Hide loading overlay first
+          document.getElementById('loadingOverlay').classList.remove('show');
+          
+          // Start Paddle checkout
+          const priceId = data.checkout.productId;
+          if (typeof startCheckout === 'function') {
+            startCheckout(priceId);
+          } else {
+            // Wait for Paddle to be ready
+            setTimeout(() => {
+              if (typeof startCheckout === 'function') {
+                startCheckout(priceId);
+              } else {
+                alert('Payment system not ready. Please try again.');
+              }
+            }, 1000);
+          }
+        } else {
+          throw new Error(data.error || 'Failed to create checkout');
+        }
+      } catch (error) {
+        alert('Failed to start checkout. Please try again.');
+        document.getElementById('loadingOverlay').classList.remove('show');
+      }
+    });
+
+    // Wait for DOM to be ready for remaining event listeners
+    document.addEventListener('DOMContentLoaded', function() {
+      // Skip to dashboard
+      const skipBtn = document.getElementById('skipBtn');
+      if (skipBtn) {
+        skipBtn.addEventListener('click', function() {
+          window.location.href = 'home';
+        });
+      }
+
+      // Login form submission
+      const loginForm = document.getElementById('loginForm');
+      if (loginForm) {
+        loginForm.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      const loginBtn = document.getElementById('loginBtn');
+      const loginBtnText = document.getElementById('loginBtnText');
+      
+      // Clear previous errors
+      document.getElementById('loginEmailError').textContent = '';
+      document.getElementById('loginPasswordError').textContent = '';
+      
+      // Show loading state
+      loginBtn.disabled = true;
+      loginBtnText.textContent = 'Signing in...';
+      
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ email, password })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          // Store auth token and user data
+          localStorage.setItem('authToken', data.token);
+          localStorage.setItem('currentUser', JSON.stringify(data.user));
+          
+          // Close login modal
+          closeLoginModal();
+          
+          // Proceed to billing step with the selected plan
+          showStep2();
+        } else {
+          // Show error message
+          if (data.error && data.error.includes('email')) {
+            document.getElementById('loginEmailError').textContent = data.error;
+          } else if (data.error && data.error.includes('password')) {
+            document.getElementById('loginPasswordError').textContent = data.error;
+          } else {
+            document.getElementById('loginEmailError').textContent = data.error || 'Login failed';
+          }
+        }
+      } catch (error) {
+        document.getElementById('loginEmailError').textContent = 'Network error. Please try again.';
+      } finally {
+        // Reset button state
+        loginBtn.disabled = false;
+        loginBtnText.textContent = 'Sign In';
+      }
+    });
+    }
+    });
+
+    // Go to login (now handled by showLoginModal)
+    function goToLogin(event) {
+      event.preventDefault();
+      showLoginModal(event);
+    }
+
+    // Login modal functions
+    function showLoginModal(event) {
+      event.preventDefault();
+      document.getElementById('loginModal').style.display = 'flex';
+    }
+
+    function closeLoginModal() {
+      document.getElementById('loginModal').style.display = 'none';
+    }
+  </script>
+
+  <!-- Login Modal -->
+  <div id="loginModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Sign In</h2>
+        <button class="modal-close" onclick="closeLoginModal()">&times;</button>
+      </div>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginEmail">Email</label>
+          <input type="email" id="loginEmail" name="email" required placeholder="Enter your email">
+          <span class="form-error" id="loginEmailError"></span>
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" name="password" required placeholder="Enter your password">
+          <span class="form-error" id="loginPasswordError"></span>
+        </div>
+        <button type="submit" class="btn-signup" id="loginBtn">
+          <span id="loginBtnText">Sign In</span>
+        </button>
+      </form>
+      <div class="modal-footer">
+        <p>Don't have an account? <a href="#" onclick="closeLoginModal()">Create one</a></p>
+      </div>
+    </div>
+  </div>
+</body>
+
+<!-- Paddle.js SDK -->
+<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+
+<!-- Paddle Configuration -->
+<script>
+  window.PADDLE_CLIENT_TOKEN = "live_f074e5bcccf9285568520048d4e";
+  window.loggedInEmail = "";
+  window.PRICE_BASIC = "pri_01k86ws324fsggp7ptwfb1hjy6";
+  window.PRICE_FULL = "pri_01k86wzcy8jy2qc9qabardwx7m";
+</script>
+<script src="/scripts/paddle.js"></script>
+
+
+</html>
+

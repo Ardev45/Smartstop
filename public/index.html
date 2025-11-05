@@ -15,10 +15,10 @@
   <header class="header">
     <div class="container">
       <div class="header-content">
-        <div class="logo">
+        <a href="#home" class="logo" onclick="showPage('home')">
           <i class="fas fa-route"></i>
           <span>Smart Stop</span>
-        </div>
+        </a>
         <nav class="nav">
           <a href="#home" class="nav-link active" data-page="home">
             <i class="fas fa-home"></i>
@@ -38,6 +38,12 @@
           </a>
         </nav>
         <div class="header-actions">
+          <a href="pricing.html" class="upgrade-cta" id="headerUpgradeCTA" style="display: none;">
+            <span class="upgrade-cta-icon">
+              <i class="fas fa-crown"></i>
+            </span>
+            <span>Upgrade</span>
+          </a>
           <button class="theme-toggle" id="themeToggle">
             <i class="fas fa-moon"></i>
           </button>
@@ -50,6 +56,7 @@
                 <div class="user-info">
                   <span id="userName"></span>
                   <span id="userEmail"></span>
+                  <span class="subscription-badge free" id="userTierBadge">Free</span>
                 </div>
                 <hr>
                 <a href="#account" onclick="showPage('account')"><i class="fas fa-user"></i> Account</a>
@@ -196,6 +203,17 @@
                 Find Smart Stops
               </button>
             </div>
+            
+            <!-- Upgrade CTA -->
+            <div class="upgrade-cta-form" id="upgradeCTAForm" style="display: none;">
+              <a href="pricing.html" class="upgrade-cta">
+                <span class="upgrade-cta-icon">
+                  <i class="fas fa-crown"></i>
+                </span>
+                <span>Upgrade for More Trips</span>
+                <i class="fas fa-arrow-right"></i>
+              </a>
+            </div>
           </form>
 
           <div id="result" class="results-container"></div>
@@ -230,49 +248,52 @@
           </div>
         </div>
 
-        <div class="history-filters">
-          <div class="filter-group">
-            <label>Filter by date:</label>
-            <select id="dateFilter">
-              <option value="all">All time</option>
-              <option value="today">Today</option>
-              <option value="week">This week</option>
-              <option value="month">This month</option>
-              <option value="year">This year</option>
-            </select>
+        <!-- History content (hidden when not logged in) -->
+        <div id="historyContent">
+          <div class="history-filters">
+            <div class="filter-group">
+              <label>Filter by date:</label>
+              <select id="dateFilter">
+                <option value="all">All time</option>
+                <option value="today">Today</option>
+                <option value="week">This week</option>
+                <option value="month">This month</option>
+                <option value="year">This year</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>System used:</label>
+              <select id="systemFilter">
+                <option value="all">All systems</option>
+                <option value="1">System 1 (Short trips)</option>
+                <option value="2">System 2 (Long trips)</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>Search routes:</label>
+              <input type="text" id="searchRoutes" placeholder="Search by origin or destination...">
+            </div>
+            <div class="filter-actions">
+              <button id="clearAllHistory" class="btn btn-danger">Clear All</button>
+              <button id="refreshHistory" class="btn btn-primary">Refresh</button>
+            </div>
           </div>
-          <div class="filter-group">
-            <label>System used:</label>
-            <select id="systemFilter">
-              <option value="all">All systems</option>
-              <option value="1">System 1 (Short trips)</option>
-              <option value="2">System 2 (Long trips)</option>
-            </select>
-          </div>
-          <div class="filter-group">
-            <label>Search routes:</label>
-            <input type="text" id="searchRoutes" placeholder="Search by origin or destination...">
-          </div>
-          <div class="filter-actions">
-            <button id="clearAllHistory" class="btn btn-danger">Clear All</button>
-            <button id="refreshHistory" class="btn btn-primary">Refresh</button>
-          </div>
-        </div>
 
-        <div id="historyLoading" class="loading-state">
-          <div class="spinner"></div>
-          <p>Loading trip history...</p>
-        </div>
-        
-        <div id="historyEmpty" class="empty-state" style="display: none;">
-          <div class="empty-icon">📝</div>
-          <h3>No trips yet</h3>
-          <p>Your route planning history will appear here</p>
-          <button onclick="showPage('home')" class="btn btn-primary">Plan Your First Trip</button>
-        </div>
+          <div id="historyLoading" class="loading-state">
+            <div class="spinner"></div>
+            <p>Loading trip history...</p>
+          </div>
+          
+          <div id="historyEmpty" class="empty-state" style="display: none;">
+            <div class="empty-icon">📝</div>
+            <h3>No trips yet</h3>
+            <p>Your route planning history will appear here</p>
+            <button onclick="showPage('home')" class="btn btn-primary">Plan Your First Trip</button>
+          </div>
 
-        <div id="historyList" class="history-list">
-          <!-- Trip history items will be dynamically loaded here -->
+          <div id="historyList" class="history-list">
+            <!-- Trip history items will be dynamically loaded here -->
+          </div>
         </div>
       </div>
       
@@ -351,6 +372,27 @@
         </div>
       </div>
 
+      <!-- Upgrade Modal -->
+      <div id="upgradeModal" class="modal" style="display: none;">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2>Upgrade Required</h2>
+            <button class="modal-close" onclick="closeUpgradeModal()">&times;</button>
+          </div>
+          <div class="modal-body">
+            <div id="upgradeMessage" style="margin-bottom: 1.5rem;">
+              <p>You've reached your plan limit.</p>
+            </div>
+            <div style="display: flex; gap: 1rem; justify-content: flex-end;">
+              <button class="btn btn-outline" onclick="closeUpgradeModal()">Maybe Later</button>
+              <a href="pricing.html" class="btn btn-primary">
+                <i class="fas fa-arrow-up"></i> View Plans
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Edit Profile Modal -->
       <div id="editProfileModal" class="modal" style="display: none;">
         <div class="modal-content">
@@ -409,83 +451,97 @@
             </div>
           </div>
 
-          <div class="account-section">
-            <div class="profile-card">
-              <div class="profile-avatar">
-                <i class="fas fa-user-circle"></i>
+          <!-- Account content (hidden when not logged in) -->
+          <div id="accountContent">
+            <div class="account-section">
+              <div class="profile-card">
+                <div class="profile-avatar">
+                  <i class="fas fa-user-circle"></i>
+                </div>
+                <div class="profile-info">
+                  <h2 id="profileName">Loading...</h2>
+                  <p id="profileEmail">Loading...</p>
+                  <span class="member-since" id="memberSince">Loading...</span>
+                </div>
+                <button class="btn btn-outline" onclick="showEditProfileModal()">
+                  <i class="fas fa-edit"></i> Edit Profile
+                </button>
               </div>
-              <div class="profile-info">
-                <h2 id="profileName">Loading...</h2>
-                <p id="profileEmail">Loading...</p>
-                <span class="member-since" id="memberSince">Loading...</span>
-              </div>
-              <button class="btn btn-outline" onclick="showEditProfileModal()">
-                <i class="fas fa-edit"></i> Edit Profile
-              </button>
             </div>
-          </div>
 
-          <div class="account-section">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-              <h3>Account Statistics</h3>
-              <button class="btn btn-outline btn-sm" onclick="migrateOldTrips()" id="migrateBtn" style="display: none;">
-                <i class="fas fa-sync"></i> Recover Old Trips
-              </button>
-            </div>
-            <div class="stats-grid" id="statsGrid">
-              <div class="stat-card">
-                <div class="stat-icon">
-                  <i class="fas fa-route"></i>
-                </div>
-                <div class="stat-content">
-                  <h4>Total Trips</h4>
-                  <p class="stat-number" id="totalTrips">-</p>
-                </div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-icon">
-                  <i class="fas fa-road"></i>
-                </div>
-                <div class="stat-content">
-                  <h4>Total Distance</h4>
-                  <p class="stat-number" id="totalDistance">-</p>
-                </div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-icon">
-                  <i class="fas fa-clock"></i>
-                </div>
-                <div class="stat-content">
-                  <h4>Time Saved</h4>
-                  <p class="stat-number" id="timeSaved">-</p>
-                </div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-icon">
-                  <i class="fas fa-star"></i>
-                </div>
-                <div class="stat-content">
-                  <h4>Avg Rating</h4>
-                  <p class="stat-number" id="averageRating">-</p>
+            <!-- Subscription Section -->
+            <div class="account-section">
+              <h3>Subscription</h3>
+              <div class="subscription-card" id="subscriptionCard">
+                <div class="loading-state">
+                  <i class="fas fa-spinner fa-spin"></i>
+                  <p>Loading subscription...</p>
                 </div>
               </div>
             </div>
-            
-            <!-- Monthly Statistics Chart -->
-            <div class="monthly-stats" id="monthlyStats" style="display: none;">
-              <h4>Monthly Activity</h4>
-              <div class="chart-container">
-                <canvas id="monthlyChart" width="400" height="200"></canvas>
-              </div>
-            </div>
-          </div>
 
-          <div class="account-section">
-            <h3>Recent Activity</h3>
-            <div class="activity-list" id="activityList">
-              <div class="loading-state">
-                <i class="fas fa-spinner fa-spin"></i>
-                <p>Loading activity...</p>
+            <div class="account-section">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h3>Account Statistics</h3>
+                <button class="btn btn-outline btn-sm" onclick="migrateOldTrips()" id="migrateBtn" style="display: none;">
+                  <i class="fas fa-sync"></i> Recover Old Trips
+                </button>
+              </div>
+              <div class="stats-grid" id="statsGrid">
+                <div class="stat-card">
+                  <div class="stat-icon">
+                    <i class="fas fa-route"></i>
+                  </div>
+                  <div class="stat-content">
+                    <h4>Total Trips</h4>
+                    <p class="stat-number" id="totalTrips">-</p>
+                  </div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-icon">
+                    <i class="fas fa-road"></i>
+                  </div>
+                  <div class="stat-content">
+                    <h4>Total Distance</h4>
+                    <p class="stat-number" id="totalDistance">-</p>
+                  </div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-icon">
+                    <i class="fas fa-clock"></i>
+                  </div>
+                  <div class="stat-content">
+                    <h4>Time Saved</h4>
+                    <p class="stat-number" id="timeSaved">-</p>
+                  </div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-icon">
+                    <i class="fas fa-star"></i>
+                  </div>
+                  <div class="stat-content">
+                    <h4>Avg Rating</h4>
+                    <p class="stat-number" id="averageRating">-</p>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- Monthly Statistics Chart -->
+              <div class="monthly-stats" id="monthlyStats" style="display: none;">
+                <h4>Monthly Activity</h4>
+                <div class="chart-container">
+                  <canvas id="monthlyChart" width="400" height="200"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <div class="account-section">
+              <h3>Recent Activity</h3>
+              <div class="activity-list" id="activityList">
+                <div class="loading-state">
+                  <i class="fas fa-spinner fa-spin"></i>
+                  <p>Loading activity...</p>
+                </div>
               </div>
             </div>
           </div>
@@ -608,7 +664,7 @@
           <h4>Product</h4>
           <ul>
             <li><a href="features">Features</a></li>
-            <li><a href="#pricing">Pricing</a></li>
+            <li><a href="pricing">Pricing</a></li>
             <li><a href="#api">API</a></li>
           </ul>
         </div>
@@ -630,10 +686,24 @@
             <li><a href="terms">Terms</a></li>
           </ul>
         </div>
+        
+        <div class="footer-section" id="footerUpgradeCTA" style="display: none;">
+          <h4>Get More</h4>
+          <p style="margin-bottom: 1rem; font-size: 0.875rem; color: var(--text-secondary);">
+            Unlock unlimited trips and advanced features
+          </p>
+          <a href="pricing.html" class="upgrade-cta">
+            <span class="upgrade-cta-icon">
+              <i class="fas fa-crown"></i>
+            </span>
+            <span>View Plans</span>
+            <i class="fas fa-arrow-right"></i>
+          </a>
+        </div>
       </div>
       
       <div class="footer-bottom">
-        <p>&copy; 2024 Smart Stop Assistant. All rights reserved.</p>
+        <p>&copy; 2025 Smart Stop Assistant. All rights reserved.</p>
         <div class="social-links">
           <a href="#"><i class="fab fa-twitter"></i></a>
           <a href="#"><i class="fab fa-facebook"></i></a>
@@ -702,6 +772,124 @@
         loadHistoryData();
       }
     }
+    
+    // Load account data including recent activity
+    async function loadAccountData() {
+      console.log('loadAccountData called - authToken:', !!authToken, 'currentUser:', !!currentUser);
+      
+      if (!authToken || !currentUser) {
+        console.log('Not authenticated, skipping account data load');
+        return;
+      }
+      
+      try {
+        console.log('Loading subscription data...');
+        // Load subscription data
+        await loadSubscriptionData();
+        
+        console.log('Loading recent activity...');
+        // Load recent activity
+        await loadRecentActivity();
+      } catch (error) {
+        console.error('Failed to load account data:', error);
+      }
+    }
+    
+    // Load recent activity data
+    async function loadRecentActivity() {
+      console.log('loadRecentActivity called');
+      const activityList = document.getElementById('activityList');
+      if (!activityList) {
+        console.log('activityList element not found');
+        return;
+      }
+      
+      console.log('Setting loading state...');
+      // Show loading state
+      activityList.innerHTML = `
+        <div class="loading-state">
+          <i class="fas fa-spinner fa-spin"></i>
+          <p>Loading activity...</p>
+        </div>
+      `;
+      
+      if (!authToken) {
+        console.log('No auth token, showing empty state');
+        // Show empty state for non-authenticated users
+        activityList.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📊</div>
+            <h4>No recent activity</h4>
+            <p>Your recent trips will appear here</p>
+          </div>
+        `;
+        return;
+      }
+      
+      try {
+        console.log('Making API request to /api/auth/activity...');
+        const response = await fetch('/api/auth/activity?limit=5', {
+          headers: updateAuthHeaders()
+        });
+        
+        console.log('API response status:', response.status);
+        if (response.ok) {
+          const data = await response.json();
+          console.log('API response data:', data);
+          const activities = data.activities || [];
+          console.log('Activities found:', activities.length);
+          
+          displayRecentActivity(activities);
+        } else {
+          const errorData = await response.json();
+          console.error('API error response:', errorData);
+          throw new Error('Failed to fetch activity');
+        }
+      } catch (error) {
+        console.error('Failed to load recent activity:', error);
+        
+        // Show empty state
+        activityList.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📊</div>
+            <h4>No recent activity</h4>
+            <p>Your recent trips will appear here</p>
+          </div>
+        `;
+      }
+    }
+    
+    // Display recent activity
+    function displayRecentActivity(activities) {
+      const activityList = document.getElementById('activityList');
+      if (!activityList) return;
+      
+      if (activities.length === 0) {
+        activityList.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📊</div>
+            <h4>No recent activity</h4>
+            <p>Your recent trips will appear here</p>
+          </div>
+        `;
+        return;
+      }
+      
+      activityList.innerHTML = activities.map(activity => `
+        <div class="activity-item">
+          <div class="activity-icon">
+            <i class="fas fa-route"></i>
+          </div>
+          <div class="activity-content">
+            <div class="activity-title">${activity.origin} → ${activity.destination}</div>
+            <div class="activity-meta">
+              <span class="activity-date">${new Date(activity.createdAt).toLocaleDateString()}</span>
+              ${activity.stops ? `<span class="activity-stops">${activity.stops.length} stops</span>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
 
     // Theme toggle
     function toggleTheme() {
@@ -713,55 +901,60 @@
       icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
     }
 
-    // Test authentication
-    async function testAuth() {
-      try {
-        console.log('Testing authentication...');
-        const response = await fetch('/api/auth/test', {
-          headers: updateAuthHeaders()
-        });
-        console.log('Auth test response status:', response.status);
-        if (response.ok) {
-          const data = await response.json();
-          console.log('Auth test successful:', data);
-        } else {
-          const errorText = await response.text();
-          console.error('Auth test failed:', response.status, errorText);
-        }
-      } catch (error) {
-        console.error('Auth test error:', error);
-      }
-    }
 
     // Show account not logged in state
     function showAccountNotLoggedIn() {
       const notLoggedIn = document.getElementById('accountNotLoggedIn');
+      const accountContent = document.getElementById('accountContent');
+      
       if (notLoggedIn) {
         notLoggedIn.style.display = 'block';
+      }
+      
+      if (accountContent) {
+        accountContent.style.display = 'none';
       }
     }
 
     // Hide account not logged in state
     function hideAccountNotLoggedIn() {
       const notLoggedIn = document.getElementById('accountNotLoggedIn');
+      const accountContent = document.getElementById('accountContent');
+      
       if (notLoggedIn) {
         notLoggedIn.style.display = 'none';
+      }
+      
+      if (accountContent) {
+        accountContent.style.display = 'block';
       }
     }
 
     // Show history not logged in state
     function showHistoryNotLoggedIn() {
       const notLoggedIn = document.getElementById('historyNotLoggedIn');
+      const historyContent = document.getElementById('historyContent');
+      
       if (notLoggedIn) {
         notLoggedIn.style.display = 'block';
+      }
+      
+      if (historyContent) {
+        historyContent.style.display = 'none';
       }
     }
 
     // Hide history not logged in state
     function hideHistoryNotLoggedIn() {
       const notLoggedIn = document.getElementById('historyNotLoggedIn');
+      const historyContent = document.getElementById('historyContent');
+      
       if (notLoggedIn) {
         notLoggedIn.style.display = 'none';
+      }
+      
+      if (historyContent) {
+        historyContent.style.display = 'block';
       }
     }
 
@@ -769,9 +962,6 @@
     async function loadAccountData() {
       console.log('loadAccountData called, currentUser:', currentUser);
       console.log('Auth headers:', updateAuthHeaders());
-      
-      // Test authentication first
-      await testAuth();
       
       if (!currentUser) {
         console.log('No user logged in, trying to get current user...');
@@ -823,6 +1013,22 @@
           const errorText = await statsResponse.text();
           console.error('Stats response not ok:', statsResponse.status, errorText);
         }
+        
+        console.log('Loading subscription status...');
+        // Load subscription status
+        const subscriptionResponse = await fetch('/api/subscription/status', {
+          headers: updateAuthHeaders()
+        });
+        
+        if (subscriptionResponse.ok) {
+          const subscriptionData = await subscriptionResponse.json();
+          console.log('Subscription data received:', subscriptionData);
+          updateSubscriptionDisplay(subscriptionData.subscription);
+        } else {
+          console.error('Failed to load subscription:', subscriptionResponse.status);
+          // Show default free tier if subscription fetch fails
+          updateSubscriptionDisplay({ tier: 'free', status: 'active', limits: { tripsPerMonth: 5, maxDestinations: 1 }, usage: { tripsThisMonth: 0 } });
+        }
       } catch (error) {
         console.error('Failed to load account data:', error);
         showNotification('Failed to load account data', 'error');
@@ -869,6 +1075,114 @@
       if (totalDistance) totalDistance.textContent = stats.totalDistance ? `${stats.totalDistance} km` : '0 km';
       if (totalTime) totalTime.textContent = stats.totalTime ? `${stats.totalTime} min` : '0 min';
       if (avgDetour) avgDetour.textContent = stats.avgDetour ? `${stats.avgDetour} min` : '0 min';
+    }
+    
+    // Update subscription display
+    function updateSubscriptionDisplay(subscription) {
+      const subscriptionCard = document.getElementById('subscriptionCard');
+      if (!subscriptionCard) return;
+      
+      const tier = subscription.tier || 'free';
+      const status = subscription.status || 'active';
+      const limits = subscription.limits || {};
+      const usage = subscription.usage || {};
+      
+      const tierNames = {
+        free: 'Free',
+        basic: 'Basic',
+        full: 'Full'
+      };
+      
+      const tierColors = {
+        free: '#6b7280',
+        basic: '#3b82f6',
+        full: '#f59e0b'
+      };
+      
+      const used = usage.tripsThisMonth || 0;
+      const limit = limits.tripsPerMonth;
+      const percentage = limit === -1 ? 0 : (used / limit) * 100;
+      
+      subscriptionCard.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1.5rem;">
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+              <span style="display: inline-block; padding: 0.25rem 0.75rem; background: ${tierColors[tier]}; color: white; border-radius: 4px; font-size: 0.875rem; font-weight: 600;">
+                ${tierNames[tier].toUpperCase()}
+              </span>
+              ${tier !== 'free' ? `
+                <span style="color: #6b7280; font-size: 0.875rem;">
+                  ${status === 'active' ? '✓ Active' : status === 'cancelled' ? '⚠ Cancelled' : '✗ Expired'}
+                </span>
+              ` : ''}
+            </div>
+            <p style="color: #6b7280; font-size: 0.875rem; margin: 0;">
+              ${limit} trips per month • 
+              ${limits.maxDestinations === -1 ? 'Unlimited destinations' : `Up to ${limits.maxDestinations} destination${limits.maxDestinations > 1 ? 's' : ''}`}
+            </p>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            ${tier !== 'full' ? `
+              <a href="pricing.html" class="btn btn-primary btn-sm">
+                <i class="fas fa-arrow-up"></i> Upgrade
+              </a>
+            ` : ''}
+            ${tier !== 'free' && status === 'active' ? `
+              <button class="btn btn-outline btn-sm" onclick="cancelSubscription()">
+                <i class="fas fa-times"></i> Cancel
+              </button>
+            ` : ''}
+          </div>
+        </div>
+        
+        <div style="margin-bottom: 1rem;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+            <span style="font-size: 0.875rem; font-weight: 500;">Monthly Usage</span>
+            <span style="font-size: 0.875rem; color: #6b7280;">${used} / ${limit} trips</span>
+          </div>
+          <div style="width: 100%; height: 8px; background: rgba(0,0,0,0.1); border-radius: 4px; overflow: hidden;">
+            <div style="width: ${percentage}%; height: 100%; background: ${tierColors[tier]}; transition: width 0.3s;"></div>
+          </div>
+          ${percentage > 80 ? `
+            <p style="margin-top: 0.5rem; font-size: 0.875rem; color: #f59e0b;">
+              <i class="fas fa-exclamation-triangle"></i> You're running low on trips this month
+            </p>
+          ` : ''}
+        </div>
+        
+        ${subscription.endDate && status === 'cancelled' ? `
+          <p style="margin: 0; font-size: 0.875rem; color: #6b7280;">
+            <i class="fas fa-info-circle"></i> Your subscription will end on ${new Date(subscription.endDate).toLocaleDateString()}
+          </p>
+        ` : ''}
+      `;
+    }
+    
+    // Cancel subscription
+    async function cancelSubscription() {
+      if (!confirm('Are you sure you want to cancel your subscription? You will still have access until the end of your billing period.')) {
+        return;
+      }
+      
+      try {
+        const response = await fetch('/api/subscription/cancel', {
+          method: 'POST',
+          headers: updateAuthHeaders()
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          showNotification(data.message, 'success');
+          // Reload subscription status
+          loadAccountData();
+        } else {
+          const error = await response.json();
+          throw new Error(error.error || 'Failed to cancel subscription');
+        }
+      } catch (error) {
+        console.error('Failed to cancel subscription:', error);
+        showNotification(error.message || 'Failed to cancel subscription', 'error');
+      }
     }
 
     // Load history data
@@ -1003,17 +1317,30 @@
       // Add to page
       document.body.appendChild(notification);
 
+      // Show notification with animation
+      setTimeout(() => notification.classList.add('show'), 100);
+
       // Auto remove after 5 seconds
       setTimeout(() => {
         if (notification.parentElement) {
-          notification.remove();
+          notification.classList.remove('show');
+          setTimeout(() => {
+            if (notification.parentElement) {
+              notification.remove();
+            }
+          }, 300);
         }
       }, 5000);
 
       // Add click to close
       notification.addEventListener('click', (e) => {
         if (e.target.classList.contains('notification-close') || e.target.classList.contains('notification-content')) {
-          notification.remove();
+          notification.classList.remove('show');
+          setTimeout(() => {
+            if (notification.parentElement) {
+              notification.remove();
+            }
+          }, 300);
         }
       });
     }
@@ -1052,14 +1379,17 @@
 
     // Close dropdowns when clicking outside
     document.addEventListener('click', function(e) {
-      if (!e.target.closest('.user-menu')) {
-        document.getElementById('userDropdown').classList.remove('show');
-      }
-      
-      // Close mobile menu when clicking outside
-      if (!e.target.closest('.nav') && !e.target.closest('.mobile-menu-toggle')) {
-        closeMobileMenu();
-      }
+      // Add a small delay for mobile to prevent immediate closing
+      setTimeout(() => {
+        if (!e.target.closest('.user-menu')) {
+          document.getElementById('userDropdown').classList.remove('show');
+        }
+        
+        // Close mobile menu when clicking outside
+        if (!e.target.closest('.nav') && !e.target.closest('.mobile-menu-toggle')) {
+          closeMobileMenu();
+        }
+      }, 50);
       
       // Close modals when clicking outside
       if (e.target.classList.contains('modal')) {
@@ -1104,15 +1434,58 @@
         authButtons.style.display = 'none';
         userName.textContent = currentUser.name;
         userEmail.textContent = currentUser.email;
+        
+        // Update subscription tier badge
+        updateUserTierBadge();
       } else {
         userInfo.style.display = 'none';
         authButtons.style.display = 'block';
+      }
+    }
+    
+    async function updateUserTierBadge() {
+      const tierBadge = document.getElementById('userTierBadge');
+      if (!tierBadge || !authToken) return;
+      
+      try {
+        const response = await fetch('/api/subscription/status', {
+          headers: updateAuthHeaders()
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          const tier = data.subscription?.tier || 'free';
+          const status = data.subscription?.status || 'active';
+          
+          // Update badge text and style
+          const tierName = tier.charAt(0).toUpperCase() + tier.slice(1);
+          
+          if (tier === 'free') {
+            // Free tier - no checkmark, just tier name
+            tierBadge.innerHTML = tierName;
+            tierBadge.className = 'subscription-badge ' + tier;
+          } else {
+            // Paid tiers (Basic/Full) - show checkmark and status
+            const statusIcon = status === 'active' ? '<i class="fas fa-check-circle"></i>' : '<i class="fas fa-exclamation-circle"></i>';
+            tierBadge.innerHTML = `${statusIcon} ${tierName}`;
+            tierBadge.className = 'subscription-badge ' + tier + ' ' + status;
+          }
+        } else {
+          // Default to free if fetch fails
+          tierBadge.innerHTML = 'Free';
+          tierBadge.className = 'subscription-badge free';
+        }
+      } catch (error) {
+        console.error('Failed to fetch tier:', error);
+        tierBadge.innerHTML = 'Free';
+        tierBadge.className = 'subscription-badge free';
       }
     }
 
     async function checkAuthStatus() {
       if (!authToken) {
         updateUserInterface();
+        updateCTAVisibility();
         return;
       }
 
@@ -1125,12 +1498,14 @@
           const data = await response.json();
           currentUser = data.user;
           updateUserInterface();
+          updateCTAVisibility();
         } else {
           // Token is invalid
           localStorage.removeItem('authToken');
           authToken = null;
           currentUser = null;
           updateUserInterface();
+          updateCTAVisibility();
         }
       } catch (error) {
         console.error('Auth check failed:', error);
@@ -1138,6 +1513,53 @@
         authToken = null;
         currentUser = null;
         updateUserInterface();
+        updateCTAVisibility();
+      }
+    }
+    
+    // Update CTA visibility based on subscription tier
+    async function updateCTAVisibility() {
+      const headerCTA = document.getElementById('headerUpgradeCTA');
+      const footerCTA = document.getElementById('footerUpgradeCTA');
+      const formCTA = document.getElementById('upgradeCTAForm');
+      
+      // If not logged in, show CTAs
+      if (!authToken || !currentUser) {
+        if (headerCTA) headerCTA.style.display = 'inline-flex';
+        if (footerCTA) footerCTA.style.display = 'block';
+        if (formCTA) formCTA.style.display = 'block';
+        return;
+      }
+      
+      try {
+        // Fetch subscription status
+        const response = await fetch('/api/subscription/status', {
+          headers: updateAuthHeaders()
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          const tier = data.subscription?.tier || 'free';
+          
+          // Only show CTA for free tier users
+          // Hide for Basic and Full tier users
+          const shouldShowCTA = tier === 'free';
+          
+          if (headerCTA) headerCTA.style.display = shouldShowCTA ? 'inline-flex' : 'none';
+          if (footerCTA) footerCTA.style.display = shouldShowCTA ? 'block' : 'none';
+          if (formCTA) formCTA.style.display = shouldShowCTA ? 'block' : 'none';
+        } else {
+          // If subscription fetch fails, show CTAs (default to free tier)
+          if (headerCTA) headerCTA.style.display = 'inline-flex';
+          if (footerCTA) footerCTA.style.display = 'block';
+          if (formCTA) formCTA.style.display = 'block';
+        }
+      } catch (error) {
+        console.error('Failed to check subscription for CTA:', error);
+        // On error, show CTAs
+        if (headerCTA) headerCTA.style.display = 'inline-flex';
+        if (footerCTA) footerCTA.style.display = 'block';
+        if (formCTA) formCTA.style.display = 'block';
       }
     }
 
@@ -1177,9 +1599,31 @@
       }
     }
     
+    function showUpgradeModal(message) {
+      const modal = document.getElementById('upgradeModal');
+      const messageDiv = document.getElementById('upgradeMessage');
+      
+      if (messageDiv && message) {
+        messageDiv.innerHTML = `<p>${message}</p>`;
+      }
+      
+      if (modal) {
+        modal.classList.add('show');
+        modal.style.display = 'flex';
+      }
+    }
+    
+    function closeUpgradeModal() {
+      const modal = document.getElementById('upgradeModal');
+      if (modal) {
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+      }
+    }
+    
     // Force close all modals function
     function forceCloseAllModals() {
-      const modals = ['loginModal', 'registerModal', 'tripDetailsModal'];
+      const modals = ['loginModal', 'registerModal', 'tripDetailsModal', 'upgradeModal'];
       modals.forEach(modalId => {
         const modal = document.getElementById(modalId);
         if (modal) {
@@ -1229,6 +1673,18 @@
           updateUserInterface();
           closeLogin();
           showNotification('Login successful! Welcome back!', 'success');
+          
+          // Check if user came from signup page with a plan
+          const redirectToPlan = localStorage.getItem('redirectToPlan');
+          if (redirectToPlan) {
+            localStorage.removeItem('redirectToPlan');
+            // Redirect to pricing page to complete subscription
+            setTimeout(() => {
+              window.location.href = `pricing.html`;
+            }, 1000);
+            return;
+          }
+          
           // Clear form
           document.getElementById('loginForm').reset();
         } else {
@@ -1412,7 +1868,7 @@
       const origin = cleanDisplayText(document.getElementById('origin').value.trim());
       const destination = cleanDisplayText(document.getElementById('destination').value.trim());
       if (origin && destination) {
-        checkDistanceAndTogglePreferences(origin, destination);
+        cacheCoordinatesFromInputs();
       }
     }
     
@@ -1512,6 +1968,9 @@
           input.setAttribute('required', 'required');
           initDestinationAutocomplete(input);
         });
+        
+        // Check distance for multi-destination mode
+        setTimeout(() => checkMultiDestinationDistance(), 200);
         } else {
         singleGroup.style.display = 'block';
         multiGroup.style.display = 'none';
@@ -1533,15 +1992,18 @@
     function initDestinationAutocomplete(input) {
       if (typeof google !== 'object' || typeof google.maps !== 'object') return;
       
-      // Enhanced autocomplete for destination with businesses and addresses
-      const autocomplete = new google.maps.places.Autocomplete(input, { 
+      let autocompleteOptions = {
         types: ['establishment', 'geocode'],
-        fields: ['name', 'formatted_address', 'place_id', 'geometry'],
-        ...(userLocation && { 
-          location: new google.maps.LatLng(userLocation.lat, userLocation.lng),
-          radius: 100000 // 100km radius for destination (wider search)
-        })
-      });
+        fields: ['name', 'formatted_address', 'place_id', 'geometry']
+      };
+
+      if (userLocation) {
+        autocompleteOptions.location = new google.maps.LatLng(userLocation.lat, userLocation.lng);
+        autocompleteOptions.radius = 100000; // 100km radius for biasing
+      }
+      
+      // Enhanced autocomplete for destination with businesses and addresses
+      const autocomplete = new google.maps.places.Autocomplete(input, autocompleteOptions);
       
       // Listen for place selection
       autocomplete.addListener('place_changed', function() {
@@ -1557,6 +2019,15 @@
         input.dataset.placeLng = place.geometry.location.lng();
         
         console.log('Destination autocomplete selected:', place.name, 'at', input.dataset.placeLat, input.dataset.placeLng);
+        
+        // Check distance and update UI immediately after coordinate selection
+        cacheCoordinatesFromInputs();
+        
+        // For multi-destination, also check total distance
+        const isMultiDestination = document.getElementById('multiDestinationToggle').checked;
+        if (isMultiDestination) {
+          setTimeout(() => checkMultiDestinationDistance(), 100);
+        }
       });
     }
 
@@ -1585,6 +2056,31 @@
                   </button>
                 </div>
               </div>
+              
+              <div class="stop-options">
+                <div class="preference-select" style="display: none;">
+                  <label>Stop Timing:</label>
+                  <select class="stop-preference">
+                    <option value="start">Beginning of trip</option>
+                    <option value="middle">Middle of trip</option>
+                    <option value="end">End of trip</option>
+                  </select>
+                </div>
+                
+                <div class="rating-filter">
+                  <button type="button" class="rating-toggle-btn" onclick="toggleRatingFilter(this)">
+                    <i class="fas fa-star"></i>
+                    <span>Filter by rating</span>
+                  </button>
+                  <select class="min-rating" style="display: none;">
+                    <option value="1">⭐ 1 star</option>
+                    <option value="2">⭐⭐ 2 stars</option>
+                    <option value="3">⭐⭐⭐ 3 stars</option>
+                    <option value="4">⭐⭐⭐⭐ 4 stars</option>
+                    <option value="5">⭐⭐⭐⭐⭐ 5 stars</option>
+                  </select>
+                </div>
+              </div>
             </div>
           </div>
         `;
@@ -1593,6 +2089,13 @@
         // Update button visibility for this segment
         const segmentContainer = segmentDiv.querySelector('.segment-stop-container');
         updateAddButtonVisibility(segmentContainer);
+      }
+      
+      // After creating segments, check distance and update preference visibility
+      const isMultiDestination = document.getElementById('multiDestinationToggle').checked;
+      if (isMultiDestination) {
+        // Check distance and update UI for newly created segments
+        setTimeout(() => checkMultiDestinationDistance(), 100);
       }
     }
 
@@ -1639,12 +2142,15 @@
       updateDestinationButtons();
       
       // Initialize autocomplete for the new field
-      initDestinationAutocomplete(newField.querySelector('.destination-input'));
+      const newInput = newField.querySelector('.destination-input');
+      initDestinationAutocomplete(newInput);
       
       // Update segment stops if multi-destination is enabled
       const isMultiDestination = document.getElementById('multiDestinationToggle').checked;
       if (isMultiDestination) {
         createSegmentStops();
+        // Check distance after creating segments
+        setTimeout(() => checkMultiDestinationDistance(), 100);
       }
     }
 
@@ -1683,6 +2189,8 @@
       const isMultiDestination = document.getElementById('multiDestinationToggle').checked;
       if (isMultiDestination) {
         createSegmentStops();
+        // Check distance after creating segments
+        setTimeout(() => checkMultiDestinationDistance(), 100);
       }
     }
 
@@ -1697,57 +2205,145 @@
       });
     }
 
-    async function checkDistanceAndTogglePreferences(origin, destination) {
-      if (validationInProgress) return;
-      validationInProgress = true;
-      try {
-        // Build URL with coordinates if available
-        let url = `/validate-distance?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
-        
-        const originInput = document.getElementById('origin');
-        const destinationInput = document.getElementById('destination');
-        
-        if (originInput.dataset.placeLat && originInput.dataset.placeLng) {
-          url += `&originLat=${originInput.dataset.placeLat}&originLng=${originInput.dataset.placeLng}`;
-        }
-        
-        if (destinationInput.dataset.placeLat && destinationInput.dataset.placeLng) {
-          url += `&destLat=${destinationInput.dataset.placeLat}&destLng=${destinationInput.dataset.placeLng}`;
-        }
-        
-        const res = await fetch(url, {
-          headers: authHeaders()
-        });
-        if (!res.ok) {
-          console.error('Distance validation error:', res.status);
-          if (res.status === 401) {
-            throw new Error('Authentication failed. Please refresh the page and try again.');
-          }
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const json = await res.json();
-        if (json.originCoords && json.destinationCoords) {
-          cachedOriginCoords = json.originCoords;
-          cachedDestinationCoords = json.destinationCoords;
-        } else {
-          cachedOriginCoords = null;
-          cachedDestinationCoords = null;
-        }
-        useSystem2 = json.useSystem2 === true;
-        document.querySelectorAll('.preference-select').forEach(select => {
-          select.style.display = useSystem2 ? 'block' : 'none';
-        });
-      } catch (e) {
-        console.warn('❌ Failed to validate distance:', e);
-        cachedOriginCoords = null;
-        cachedDestinationCoords = null;
-        useSystem2 = false;
+    async function checkMultiDestinationDistance() {
+      const isMultiDestination = document.getElementById('multiDestinationToggle').checked;
+      if (!isMultiDestination) return;
+      
+      const originInput = document.getElementById('origin');
+      const destinationInputs = document.querySelectorAll('.destination-input');
+      if (destinationInputs.length < 1) return;
+      
+      // Get origin coordinates
+      const originCoords = originInput.dataset.placeLat && originInput.dataset.placeLng ? {
+        lat: parseFloat(originInput.dataset.placeLat),
+        lng: parseFloat(originInput.dataset.placeLng)
+      } : null;
+      
+      if (!originCoords) {
+        // If origin coordinates not available, hide all preferences
         document.querySelectorAll('.preference-select').forEach(select => {
           select.style.display = 'none';
         });
+        return;
+      }
+      
+      // Get all destination coordinates
+      const destinationCoords = [];
+      for (const input of destinationInputs) {
+        if (input.dataset.placeLat && input.dataset.placeLng) {
+          destinationCoords.push({
+            lat: parseFloat(input.dataset.placeLat),
+            lng: parseFloat(input.dataset.placeLng)
+          });
+        } else {
+          destinationCoords.push(null);
+        }
+      }
+      
+      // Get all segment containers
+      const segmentContainers = document.querySelectorAll('.segment-stops');
+      
+      // Check each segment individually
+      segmentContainers.forEach((segmentDiv, index) => {
+        let startCoords, endCoords;
+        
+        if (index === 0) {
+          // First segment: origin to first destination
+          startCoords = originCoords;
+          endCoords = destinationCoords[0];
+        } else {
+          // Subsequent segments: previous destination to current destination
+          startCoords = destinationCoords[index - 1];
+          endCoords = destinationCoords[index];
+        }
+        
+        // Get preference selects for this segment only
+        const segmentPreferenceSelects = segmentDiv.querySelectorAll('.preference-select');
+        
+        if (startCoords && endCoords) {
+          const segmentDistance = getDistanceBetweenCoords(startCoords, endCoords);
+          const shouldUseSystem2 = segmentDistance > 30000; // 30km threshold
+          
+          segmentPreferenceSelects.forEach(select => {
+            select.style.display = shouldUseSystem2 ? 'block' : 'none';
+          });
+          
+          console.log(`🔄 Segment ${index + 1} distance check: ${Math.round(segmentDistance/1000)}km, System ${shouldUseSystem2 ? 2 : 1} selected`);
+        } else {
+          // If coordinates not available for this segment, hide preferences
+          segmentPreferenceSelects.forEach(select => {
+            select.style.display = 'none';
+          });
+        }
+      });
+    }
+
+    async function cacheCoordinatesFromInputs() {
+      if (validationInProgress) return;
+      validationInProgress = true;
+      try {
+        const isMultiDestination = document.getElementById('multiDestinationToggle').checked;
+        
+        if (isMultiDestination) {
+          // For multi-destination, check distance from first to last
+          await checkMultiDestinationDistance();
+        } else {
+          // For single destination, use existing logic
+          const originInput = document.getElementById('origin');
+          const destinationInput = document.getElementById('destination');
+          
+          // Cache coordinates from autocomplete selections
+          if (originInput.dataset.placeLat && originInput.dataset.placeLng) {
+            cachedOriginCoords = {
+              lat: parseFloat(originInput.dataset.placeLat),
+              lng: parseFloat(originInput.dataset.placeLng)
+            };
+          }
+          
+          if (destinationInput.dataset.placeLat && destinationInput.dataset.placeLng) {
+            cachedDestinationCoords = {
+              lat: parseFloat(destinationInput.dataset.placeLat),
+              lng: parseFloat(destinationInput.dataset.placeLng)
+            };
+          }
+
+          // If we have both coordinates, calculate distance and update UI
+          if (cachedOriginCoords && cachedDestinationCoords) {
+            const distance = getDistanceBetweenCoords(cachedOriginCoords, cachedDestinationCoords);
+            const shouldUseSystem2 = distance > 30000; // 30km threshold
+            
+            if (useSystem2 !== shouldUseSystem2) {
+              useSystem2 = shouldUseSystem2;
+              document.querySelectorAll('.preference-select').forEach(select => {
+                select.style.display = useSystem2 ? 'block' : 'none';
+              });
+              console.log(`🔄 Local distance check: ${Math.round(distance/1000)}km, System ${shouldUseSystem2 ? 2 : 1} selected`);
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('❌ Failed to cache coordinates:', e);
+        cachedOriginCoords = null;
+        cachedDestinationCoords = null;
       } finally {
         validationInProgress = false;
       }
+    }
+
+    // Local distance calculation function (same as backend)
+    function getDistanceBetweenCoords(origin, destination) {
+      const R = 6371e3; // Earth radius in meters
+      const toRad = deg => deg * (Math.PI / 180);
+
+      const φ1 = toRad(origin.lat);
+      const φ2 = toRad(destination.lat);
+      const Δφ = toRad(destination.lat - origin.lat);
+      const Δλ = toRad(destination.lng - origin.lng);
+
+      const a = Math.sin(Δφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) ** 2;
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+      return R * c;
     }
 
     function toggleRatingFilter(button) {
@@ -1775,6 +2371,7 @@
         console.log('Form submission started');
         loadingOverlay.style.display = 'flex';
         resultDiv.innerHTML = '';
+        resultDiv.classList.remove('has-results'); // Hide container when clearing
 
       const clean = str => str.trim();
       
@@ -1867,10 +2464,45 @@
           const keywordInputs = segment.querySelectorAll('.stop-keyword');
           const preferenceInputs = segment.querySelectorAll('.stop-preference');
 
+          // Check if this segment should use System 2 based on its distance
+          let segmentShouldUseSystem2 = false;
+          if (segmentIndex === 0) {
+            // First segment: origin to first destination
+            const originInput = document.getElementById('origin');
+            let originCoords = null;
+            if (originInput && originInput.dataset.placeLat && originInput.dataset.placeLng) {
+              originCoords = {
+                lat: parseFloat(originInput.dataset.placeLat),
+                lng: parseFloat(originInput.dataset.placeLng)
+              };
+            } else if (cachedOriginCoords) {
+              originCoords = cachedOriginCoords;
+            }
+            const destCoords = destinationCoords[0];
+            if (originCoords && destCoords) {
+              const segmentDistance = getDistanceBetweenCoords(originCoords, destCoords);
+              segmentShouldUseSystem2 = segmentDistance > 30000; // 30km threshold
+              console.log(`🔍 Frontend: Segment ${segmentIndex + 1} distance check: ${Math.round(segmentDistance/1000)}km, System ${segmentShouldUseSystem2 ? 2 : 1}`);
+            }
+          } else {
+            // Subsequent segments: previous destination to current destination
+            const startCoords = destinationCoords[segmentIndex - 1];
+            const endCoords = destinationCoords[segmentIndex];
+            if (startCoords && endCoords) {
+              const segmentDistance = getDistanceBetweenCoords(startCoords, endCoords);
+              segmentShouldUseSystem2 = segmentDistance > 30000; // 30km threshold
+              console.log(`🔍 Frontend: Segment ${segmentIndex + 1} distance check: ${Math.round(segmentDistance/1000)}km (${startCoords.lat},${startCoords.lng} → ${endCoords.lat},${endCoords.lng}), System ${segmentShouldUseSystem2 ? 2 : 1}`);
+            }
+          }
+
           keywordInputs.forEach((input, idx) => {
             const keywordObj = { keyword: clean(input.value) };
-            if (useSystem2 && preferenceInputs[idx]) {
+            // Include preference if this segment should use System 2
+            if (segmentShouldUseSystem2 && preferenceInputs[idx]) {
               keywordObj.preference = preferenceInputs[idx].value;
+              console.log(`   ✅ Segment ${segmentIndex + 1} keyword "${keywordObj.keyword}" → preference: "${keywordObj.preference}"`);
+            } else if (preferenceInputs[idx]) {
+              console.log(`   ⚠️ Segment ${segmentIndex + 1} keyword "${keywordObj.keyword}" → preference NOT included (segmentShouldUseSystem2=${segmentShouldUseSystem2}, hasPreferenceInput=${!!preferenceInputs[idx]})`);
             }
             const stopField = input.closest('.stop-field');
             const minRatingSelect = stopField.querySelector('.min-rating');
@@ -1892,14 +2524,14 @@
           numSegments: keywords.length
         });
 
-        data = { destinations, destinationCoords, keywords, system: useSystem2 ? 2 : 1 };
+        data = { destinations, destinationCoords, keywords };
       } else {
         // Single destination trip (existing logic)
         const origin = cleanDisplayText(clean(document.getElementById('origin').value));
         const destination = cleanDisplayText(clean(document.getElementById('destination').value));
 
       if (origin && destination) {
-        await checkDistanceAndTogglePreferences(origin, destination);
+        await cacheCoordinatesFromInputs();
       }
 
       const keywordInputs = document.querySelectorAll('.stop-keyword');
@@ -1918,7 +2550,7 @@
         return keywordObj;
       }).filter(item => item.keyword !== '');
 
-        data = { origin, destination, keywords, system: useSystem2 ? 2 : 1 };
+        data = { origin, destination, keywords };
       }
       
       // Check for coordinates from autocomplete selection first
@@ -1984,6 +2616,15 @@
         }
         const json = await res.json();
 
+        // Update UI based on backend-determined system
+        if (json.system) {
+          useSystem2 = json.system === 2;
+          document.querySelectorAll('.preference-select').forEach(select => {
+            select.style.display = useSystem2 ? 'block' : 'none';
+          });
+          console.log(`🔄 Backend selected System ${json.system}, UI updated accordingly`);
+        }
+
         if (isMultiDestination) {
           // Multi-destination result display
           if (!json.allStops || json.allStops.length === 0) {
@@ -1994,6 +2635,7 @@
                 <p>Try adjusting your search criteria or locations.</p>
               </div>
             `;
+            resultDiv.classList.add('has-results'); // Show container for error message
           } else {
             let html = '<div class="results-header"><h3><i class="fas fa-route"></i> Multi-Destination Trip Results</h3></div>';
             html += `<div class="trip-summary">
@@ -2011,10 +2653,52 @@
               </div>
             </div>`;
 
+            // Get origin input to check if "My Location" was used
+            const originInput = document.getElementById('origin');
+            const isMyLocation = originInput && (
+              originInput.dataset.placeName === 'My Location' || 
+              originInput.dataset.placeAddress === 'Current Location' ||
+              originInput.value === 'My Location'
+            );
+            
+            // Get origin coordinates if available for comparison
+            let originCoords = null;
+            if (originInput && originInput.dataset.placeLat && originInput.dataset.placeLng) {
+              originCoords = {
+                lat: parseFloat(originInput.dataset.placeLat),
+                lng: parseFloat(originInput.dataset.placeLng)
+              };
+            }
+            
+            // Helper function to format segment origin
+            function formatSegmentOrigin(origin, segmentIndex) {
+              // For first segment, check if it's "My Location"
+              if (segmentIndex === 0 && isMyLocation) {
+                // Check if origin matches coordinates pattern
+                const coordPattern = /^-?\d+\.?\d*,-?\d+\.?\d*$/;
+                if (coordPattern.test(origin)) {
+                  // Check if it matches the origin input coordinates (within small tolerance)
+                  if (originCoords) {
+                    const [lat, lng] = origin.split(',').map(Number);
+                    const tolerance = 0.0001; // ~10 meters
+                    if (Math.abs(lat - originCoords.lat) < tolerance && 
+                        Math.abs(lng - originCoords.lng) < tolerance) {
+                      return 'Your Location';
+                    }
+                  } else {
+                    // If we don't have origin coords but it's coordinates pattern and "My Location" was used, assume it's the user's location
+                    return 'Your Location';
+                  }
+                }
+              }
+              return origin;
+            }
+            
             // Display segments
             json.segments.forEach((segment, index) => {
+              const displayOrigin = formatSegmentOrigin(segment.origin, index);
               html += `<div class="segment-section">
-                <h4><i class="fas fa-route"></i> Segment ${index + 1}: ${segment.origin} → ${segment.destination}</h4>`;
+                <h4><i class="fas fa-route"></i> Segment ${index + 1}: ${displayOrigin} → ${segment.destination}</h4>`;
               
               if (segment.stops.length === 0) {
                 html += '<p class="no-stops">No stops found for this segment.</p>';
@@ -2046,6 +2730,7 @@
             </div>`;
 
             resultDiv.innerHTML = html;
+            resultDiv.classList.add('has-results'); // Show container for results
           }
         } else {
           // Single destination result display (existing logic)
@@ -2061,6 +2746,7 @@
                 </a>
               </div>
             `;
+            resultDiv.classList.add('has-results'); // Show container for success message
           return;
         }
 
@@ -2072,6 +2758,7 @@
                 <p>Try adjusting your search criteria or location.</p>
               </div>
             `;
+            resultDiv.classList.add('has-results'); // Show container for error message
         } else {
           let html = '<div class="results-header"><h3><i class="fas fa-map-marked-alt"></i> Best Stops Found</h3></div>';
           html += '<div class="stops-grid">';
@@ -2115,6 +2802,7 @@
             </div>
           `;
           resultDiv.innerHTML = html;
+          resultDiv.classList.add('has-results'); // Show container for results
         }
         }
       } catch (err) {
@@ -2126,6 +2814,7 @@
             <p>${err.message || 'Please try again or check your connection.'}</p>
           </div>
         `;
+        resultDiv.classList.add('has-results'); // Show container for error message
       } finally {
         loadingOverlay.style.display = 'none';
       }
@@ -2178,23 +2867,37 @@
       
       // Get user location first, then initialize autocomplete
       getUserLocation().then(() => {
-        // Enhanced autocomplete for origin with businesses and addresses
-        const originAutocomplete = new google.maps.places.Autocomplete(document.getElementById('origin'), { 
+        let autocompleteOptions = {
           types: ['establishment', 'geocode'],
-          fields: ['name', 'formatted_address', 'place_id', 'geometry'],
+          fields: ['name', 'formatted_address', 'place_id', 'geometry']
+        };
+
+        if (userLocation) {
+          const userLatLng = new google.maps.LatLng(userLocation.lat, userLocation.lng);
+          console.log('🎯 Initializing location-aware autocomplete at:', userLocation.lat, userLocation.lng);
+          
+          // Use location biasing (not strict bounds) to prioritize local results while allowing global search
+          autocompleteOptions.location = userLatLng;
+          // Remove strictBounds to allow long-distance planning
+        } else {
+          console.warn('⚠️ No user location available - autocomplete will show global results');
+        }
+
+        // Enhanced autocomplete for origin - prioritize local but allow global
+        const originAutocomplete = new google.maps.places.Autocomplete(document.getElementById('origin'), {
+          ...autocompleteOptions,
           ...(userLocation && { 
             location: new google.maps.LatLng(userLocation.lat, userLocation.lng),
             radius: 50000 // 50km radius for biasing
           })
         });
         
-        // Enhanced autocomplete for destination with businesses and addresses
-        const destinationAutocomplete = new google.maps.places.Autocomplete(document.getElementById('destination'), { 
-          types: ['establishment', 'geocode'],
-          fields: ['name', 'formatted_address', 'place_id', 'geometry'],
+        // Enhanced autocomplete for destination - prioritize local but allow global  
+        const destinationAutocomplete = new google.maps.places.Autocomplete(document.getElementById('destination'), {
+          ...autocompleteOptions,
           ...(userLocation && { 
             location: new google.maps.LatLng(userLocation.lat, userLocation.lng),
-            radius: 100000 // 100km radius for destination (wider search)
+            radius: 100000 // 100km radius for biasing
           })
         });
 
@@ -2337,6 +3040,7 @@
       const input = document.getElementById(fieldId);
       const pacContainer = document.querySelector('.pac-container');
       
+      
       // Listen for place selection
       autocomplete.addListener('place_changed', function() {
         const place = autocomplete.getPlace();
@@ -2384,6 +3088,9 @@
         input.dataset.placeAddress = place.formatted_address || '';
         input.dataset.placeLat = place.geometry.location.lat();
         input.dataset.placeLng = place.geometry.location.lng();
+        
+        // Check distance and update UI immediately after coordinate selection
+        cacheCoordinatesFromInputs();
       });
 
       // Customize the dropdown appearance
@@ -2421,6 +3128,7 @@
       });
     }
 
+
     // Calculate distance between two coordinates using Haversine formula
     function calculateDistance(lat1, lon1, lat2, lon2) {
       const R = 6371; // Radius of the Earth in kilometers
@@ -2441,7 +3149,7 @@
       const origin = cleanDisplayText(document.getElementById('origin').value.trim());
       const destination = cleanDisplayText(document.getElementById('destination').value.trim());
       if (origin && destination) {
-        checkDistanceAndTogglePreferences(origin, destination);
+        cacheCoordinatesFromInputs();
       }
     });
     
@@ -2450,7 +3158,7 @@
       const origin = cleanDisplayText(document.getElementById('origin').value.trim());
       const destination = cleanDisplayText(document.getElementById('destination').value.trim());
       if (origin && destination) {
-        checkDistanceAndTogglePreferences(origin, destination);
+        cacheCoordinatesFromInputs();
       }
     });
 
@@ -2469,6 +3177,15 @@
     document.getElementById('userMenuToggle').addEventListener('click', toggleUserMenu);
     document.getElementById('mobileMenuToggle').addEventListener('click', toggleMobileMenu);
 
+    // Prevent dropdown from closing on mobile when tapping inside
+    document.getElementById('userDropdown').addEventListener('touchstart', function(e) {
+      e.stopPropagation();
+    });
+    
+    document.getElementById('userDropdown').addEventListener('click', function(e) {
+      e.stopPropagation();
+    });
+
     // Initialize
     window.initAutocomplete = initAutocomplete;
     window.onload = () => {
@@ -2477,6 +3194,20 @@
       initAutocomplete();
       initFormSubmission(); // Initialize form submission
       checkAuthStatus(); // Check authentication status on page load
+      
+      // Check for URL parameters (e.g., ?action=login from signup page)
+      const urlParams = new URLSearchParams(window.location.search);
+      const action = urlParams.get('action');
+      
+      if (action === 'login') {
+        // Open login modal
+        setTimeout(() => {
+          showLogin();
+        }, 500); // Delay to ensure page is loaded
+        
+        // Clean up URL
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
       
       // Check if we need to navigate to a specific section
       const targetSection = localStorage.getItem('targetSection');

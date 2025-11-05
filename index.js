@@ -13,6 +13,7 @@ const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const hpp = require('hpp');
 const { isDeviceAllowed, getRateLimitIdentity } = require('./auth/devices');
+const { isKeyAllowed } = require('./auth/keys');
 const { execSync } = require('child_process');
 const { connectToDatabase } = require('./database/connection');
 const { generateToken, authenticateToken, optionalAuth } = require('./middleware/auth');
@@ -160,11 +161,61 @@ function requireDevice(req, res, next) {
   return res.status(401).json({ error: 'Unauthorized' });
 }
 
-// Block test endpoints unless enabled
-const enableTestEndpoints = process.env.ENABLE_TEST_ENDPOINTS === 'true';
-if (!enableTestEndpoints) {
-  app.use(['/test/geocode', '/test/google'], (_req, res) => res.status(404).send('Not found'));
+// In-memory storage for device usage tracking
+const deviceUsage = new Map();
+
+// API key authentication middleware with free tier support
+function requireApiKey(req, res, next) {
+  const apiKey = req.headers['x-api-key'];
+  const deviceId = req.headers['x-device-id'];
+  
+  // If valid API key provided, allow access
+  if (apiKey && isKeyAllowed(apiKey, deviceId)) {
+    return next();
+  }
+  
+  // If no device ID, require API key
+  if (!deviceId) {
+    return res.status(401).json({ error: 'Device ID or API key required' });
+  }
+  
+  // Check free tier usage
+  const now = Date.now();
+  const deviceUsageData = deviceUsage.get(deviceId) || { count: 0, resetTime: now + (24 * 60 * 60 * 1000) }; // 24 hours
+  
+  // Reset counter if 24 hours have passed
+  if (now > deviceUsageData.resetTime) {
+    deviceUsageData.count = 0;
+    deviceUsageData.resetTime = now + (24 * 60 * 60 * 1000);
+  }
+  
+  // Check if within free limit
+  const FREE_REQUESTS_LIMIT = 10;
+  if (deviceUsageData.count < FREE_REQUESTS_LIMIT) {
+    // Increment usage counter
+    deviceUsageData.count++;
+    deviceUsage.set(deviceId, deviceUsageData);
+    
+    // Add usage info to request for logging
+    req.deviceUsage = {
+      remaining: FREE_REQUESTS_LIMIT - deviceUsageData.count,
+      resetTime: deviceUsageData.resetTime
+    };
+    
+    return next();
+  }
+  
+  // Free limit exceeded, require API key
+  return res.status(401).json({ 
+    error: 'Free request limit exceeded. Please provide a valid API key or subscribe for unlimited access.',
+    usage: {
+      remaining: 0,
+      resetTime: deviceUsageData.resetTime,
+      limit: FREE_REQUESTS_LIMIT
+    }
+  });
 }
+
 
 // Serve static files (CSS, JS, images, etc.)
   app.use(express.static('public'));
@@ -187,6 +238,32 @@ app.get('/api/maps/js', async (req, res) => {
   }
 });
 
+// Middleware to inject Paddle configuration
+app.use((req, res, next) => {
+  // Validate required environment variables
+  if (!process.env.PADDLE_CLIENT_TOKEN) {
+    console.warn('⚠️ PADDLE_CLIENT_TOKEN not set in environment variables');
+  }
+  if (!process.env.PADDLE_NOTIFICATION_SECRET) {
+    console.warn('⚠️ PADDLE_NOTIFICATION_SECRET not set in environment variables');
+  }
+  
+  // Get user email if authenticated
+  let userEmail = '';
+  if (req.user) {
+    userEmail = req.user.email;
+  }
+  
+  // Inject Paddle config into response locals
+  res.locals.paddleConfig = {
+    clientToken: process.env.PADDLE_CLIENT_TOKEN || 'live_f074e5bcccf9285568520048d4e',
+    userEmail: userEmail,
+    priceBasic: process.env.SMARTSTOP_PRICE_BASIC || 'pri_01k86ws324fsggp7ptwfb1hjy6',
+    priceFull: process.env.SMARTSTOP_PRICE_FULL || 'pri_01k86wzcy8jy2qc9qabardwx7m'
+  };
+  next();
+});
+
 // Serve the main HTML page
 app.get('/', (req, res) => {
   res.sendFile('index.html', { root: 'public' });
@@ -205,12 +282,58 @@ app.get('/features', (req, res) => {
   res.sendFile('features.html', { root: 'public' });
 });
 
+app.get('/pricing', (req, res) => {
+  // Read the HTML file and inject Paddle config
+  const fs = require('fs');
+  const path = require('path');
+  const htmlPath = path.join(__dirname, 'public', 'pricing.html');
+  
+  fs.readFile(htmlPath, 'utf8', (err, data) => {
+    if (err) {
+      return res.status(500).send('Error loading pricing page');
+    }
+    
+    // Replace the hardcoded values with dynamic ones
+    const config = res.locals.paddleConfig;
+    const updatedHtml = data
+      .replace('window.PADDLE_CLIENT_TOKEN = "live_f074e5bcccf9285568520048d4e";', `window.PADDLE_CLIENT_TOKEN = "${config.clientToken}";`)
+      .replace('window.loggedInEmail = "";', `window.loggedInEmail = "${config.userEmail}";`)
+      .replace('window.PRICE_BASIC = "pri_01k86ws324fsggp7ptwfb1hjy6";', `window.PRICE_BASIC = "${config.priceBasic}";`)
+      .replace('window.PRICE_FULL = "pri_01k86wzcy8jy2qc9qabardwx7m";', `window.PRICE_FULL = "${config.priceFull}";`);
+    
+    res.send(updatedHtml);
+  });
+});
+
 app.get('/privacy', (req, res) => {
   res.sendFile('privacy.html', { root: 'public' });
 });
 
 app.get('/terms', (req, res) => {
   res.sendFile('terms.html', { root: 'public' });
+});
+
+app.get('/signup', (req, res) => {
+  // Read the HTML file and inject Paddle config
+  const fs = require('fs');
+  const path = require('path');
+  const htmlPath = path.join(__dirname, 'public', 'signup.html');
+  
+  fs.readFile(htmlPath, 'utf8', (err, data) => {
+    if (err) {
+      return res.status(500).send('Error loading signup page');
+    }
+    
+    // Replace the hardcoded values with dynamic ones
+    const config = res.locals.paddleConfig;
+    const updatedHtml = data
+      .replace('window.PADDLE_CLIENT_TOKEN = "live_f074e5bcccf9285568520048d4e";', `window.PADDLE_CLIENT_TOKEN = "${config.clientToken}";`)
+      .replace('window.loggedInEmail = "";', `window.loggedInEmail = "${config.userEmail}";`)
+      .replace('window.PRICE_BASIC = "pri_01k86ws324fsggp7ptwfb1hjy6";', `window.PRICE_BASIC = "${config.priceBasic}";`)
+      .replace('window.PRICE_FULL = "pri_01k86wzcy8jy2qc9qabardwx7m";', `window.PRICE_FULL = "${config.priceFull}";`);
+    
+    res.send(updatedHtml);
+  });
 });
 
 // Redirect .html requests to clean URLs
@@ -226,12 +349,20 @@ app.get('/features.html', (req, res) => {
   res.redirect(301, '/features');
 });
 
+app.get('/pricing.html', (req, res) => {
+  res.redirect(301, '/pricing');
+});
+
 app.get('/privacy.html', (req, res) => {
   res.redirect(301, '/privacy');
 });
 
 app.get('/terms.html', (req, res) => {
   res.redirect(301, '/terms');
+});
+
+app.get('/signup.html', (req, res) => {
+  res.redirect(301, '/signup');
 });
 
 // ───────────── Authentication Routes ─────────────
@@ -320,20 +451,6 @@ app.get('/api/auth/profile', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Profile error:', error);
     res.status(500).json({ error: 'Failed to get profile' });
-  }
-});
-
-// Test endpoint to debug authentication
-app.get('/api/auth/test', authenticateToken, async (req, res) => {
-  try {
-    res.json({ 
-      message: 'Authentication working!',
-      user: req.user,
-      userId: req.userId
-    });
-  } catch (error) {
-    console.error('Auth test error:', error);
-    res.status(500).json({ error: 'Auth test failed' });
   }
 });
 
@@ -577,58 +694,8 @@ app.put('/api/auth/preferences', authenticateToken, async (req, res) => {
   }
 });
 
-// ───────────── Test endpoint ─────────────
-app.get('/test/geocode', async (req, res) => {
-  const address = req.query.address;
-  if (!address) return res.status(400).send('Missing address param');
-  try {
-    const coords = await getCoordinates(address);
-    res.json(coords);
-  } catch (err) {
-    console.error('Geocode test failed:', err);
-    res.status(500).send('Failed to fetch coordinates');
-  }
-});
 
-
-
-// ───────────── Distance validation endpoint (for long route filters) ─────────────
-app.get('/validate-distance', requireDevice, async (req, res) => {
-  const { origin, destination } = req.query;
-  console.log('Distance validation request:', { origin, destination, deviceId: req.headers['x-device-id'] });
-  const isNonEmptyString = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 200;
-  if (!isNonEmptyString(origin) || !isNonEmptyString(destination)) {
-    return res.status(400).json({ error: 'Missing or invalid origin or destination' });
-  }
-
-  try {
-    // Check if coordinates are provided in query params (from frontend)
-    let originCoords, destinationCoords;
-    
-    if (req.query.originLat && req.query.originLng) {
-      originCoords = { lat: parseFloat(req.query.originLat), lng: parseFloat(req.query.originLng) };
-    } else {
-      originCoords = await getCoordinates(origin);
-    }
-    
-    if (req.query.destLat && req.query.destLng) {
-      destinationCoords = { lat: parseFloat(req.query.destLat), lng: parseFloat(req.query.destLng) };
-    } else {
-      destinationCoords = await getCoordinates(destination);
-    }
-    const distanceMeters = getDistanceBetweenCoords(originCoords, destinationCoords);
-    res.json({ 
-      distanceKm: distanceMeters / 1000, 
-      useSystem2: distanceMeters > 30000,
-      originCoords: originCoords,
-      destinationCoords: destinationCoords
-    });
-  } catch (err) {
-    const includeDetails = process.env.NODE_ENV !== 'production';
-    res.status(500).json({ error: 'Failed to validate distance', ...(includeDetails ? { details: err.message } : {}) });
-  }
-});
-
+// Distance calculation helper function
 function getDistanceBetweenCoords(origin, destination) {
   const R = 6371e3; // Earth radius in meters
   const toRad = deg => deg * (Math.PI / 180);
@@ -866,7 +933,7 @@ async function filterOpenCandidatesWithEta(originCoords, destinationCoords, base
 }
 
 // ───────────── Main Smart-Stop endpoint ─────────────
-app.post('/smart-stop', optionalAuth, smartStopLimiter, async (req, res) => {
+app.post('/smart-stop', requireApiKey, optionalAuth, smartStopLimiter, async (req, res) => {
   console.log('Smart-stop request:', { deviceId: req.headers['x-device-id'], body: req.body });
   const contentType = req.headers['content-type'] || '';
   if (!contentType.includes('application/json')) {
@@ -874,6 +941,20 @@ app.post('/smart-stop', optionalAuth, smartStopLimiter, async (req, res) => {
   }
 
   const { origin, destination, keywords, system } = req.body;
+  
+  // Check subscription limits for authenticated users
+  if (req.user && req.userId) {
+    const canMakeTrip = await User.canMakeTrip(req.userId, 1);
+    if (!canMakeTrip.allowed) {
+      return res.status(403).json({ 
+        error: canMakeTrip.reason,
+        limit: canMakeTrip.limit,
+        used: canMakeTrip.used,
+        tier: canMakeTrip.tier,
+        upgradeRequired: true
+      });
+    }
+  }
 
   // Basic input validation / constraints
   const isNonEmptyString = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 200;
@@ -901,13 +982,18 @@ app.post('/smart-stop', optionalAuth, smartStopLimiter, async (req, res) => {
     const originCoords = req.body.originCoords || await getCoordinates(origin);
     const destinationCoords = req.body.destinationCoords || await getCoordinates(destination);
 
+    // Auto-determine system based on distance (override any explicit system parameter)
+    const distanceMeters = getDistanceBetweenCoords(originCoords, destinationCoords);
+    const selectedSystem = distanceMeters > 30000 ? 2 : 1;
+    console.log(`🔄 Auto-selected System ${selectedSystem} for ${Math.round(distanceMeters/1000)}km route (${distanceMeters}m, threshold: 30000m)`);
+
     const baseRoute = await getRoute(
       `${originCoords.lat},${originCoords.lng}`,
       `${destinationCoords.lat},${destinationCoords.lng}`
     );
     console.log('🛣️ Base route duration:', baseRoute.duration);
 
-    if (system === 2) {
+    if (selectedSystem === 2) {
       // ───────────── SYSTEM 2 LOGIC (long trips, segment-aware with combo optimization) ─────────────
       const segPref = kwObj => (kwObj.preference || 'end');
 
@@ -1245,7 +1331,7 @@ app.post('/smart-stop', optionalAuth, smartStopLimiter, async (req, res) => {
         mapsLink = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originCoordStr)}&destination=${encodeURIComponent(destCoordStr)}&travelmode=driving`;
         totalDetourSeconds = 0;
       }
-      const response = { stops: results, orderedStops: req._orderedStops, totalDetourSeconds, mapsLink };
+      const response = { stops: results, orderedStops: req._orderedStops, totalDetourSeconds, mapsLink, system: selectedSystem };
       
       // Store trip in history
       const tripData = {
@@ -1256,13 +1342,18 @@ app.post('/smart-stop', optionalAuth, smartStopLimiter, async (req, res) => {
         stops: results,
         orderedStops: req._orderedStops,
         totalDetourSeconds,
-        system: 2,
+        system: selectedSystem,
         deviceId: req.headers['x-device-id'],
         mapsLink,
         baseRouteDuration: baseRoute.duration,
         keywords: normalizedKeywords
       };
       await storeTripInHistory(tripData, req.userId);
+      
+      // Increment usage counter for authenticated users
+      if (req.user && req.userId) {
+        await User.incrementTripUsage(req.userId);
+      }
       
       return res.json(response);
     } else {
@@ -1309,8 +1400,11 @@ app.post('/smart-stop', optionalAuth, smartStopLimiter, async (req, res) => {
         if (!combo) {
           return res.status(404).json({ message: 'No optimal stop combination found' });
         }
-        const waypoints = combo.stops
-          .filter(s => !s.isAtDestination)
+        
+        // Use optimized waypoint order if available, otherwise fall back to keyword order
+        const stopsForWaypoints = combo.orderedStops || combo.stops;
+        const waypoints = stopsForWaypoints
+          .filter(s => s && !s.isAtDestination)
           .map(s => `${s.location.lat},${s.location.lng}`)
           .join('|');
         const originStr = originCoords ? `${originCoords.lat},${originCoords.lng}` : origin;
@@ -1324,7 +1418,8 @@ app.post('/smart-stop', optionalAuth, smartStopLimiter, async (req, res) => {
             { keyword: normalizedKeywords[1].keyword || normalizedKeywords[1], stop: combo.stops[1] }
           ],
           totalDetourSeconds: combo.totalDetourSeconds,
-          mapsLink
+          mapsLink,
+          system: selectedSystem
         };
         
         // Store trip in history
@@ -1336,13 +1431,18 @@ app.post('/smart-stop', optionalAuth, smartStopLimiter, async (req, res) => {
           stops: response.stops,
           orderedStops: null,
           totalDetourSeconds: combo.totalDetourSeconds,
-          system: 1,
+          system: selectedSystem,
           deviceId: req.headers['x-device-id'],
           mapsLink,
           baseRouteDuration: baseRoute.duration,
           keywords: normalizedKeywords
         };
         await storeTripInHistory(tripData, req.userId);
+        
+        // Increment usage counter for authenticated users
+        if (req.user && req.userId) {
+          await User.incrementTripUsage(req.userId);
+        }
         
         return res.json(response);
       }
@@ -1436,7 +1536,7 @@ app.post('/smart-stop', optionalAuth, smartStopLimiter, async (req, res) => {
         ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originStr)}&destination=${encodeURIComponent(destStr)}&waypoints=${encodeURIComponent(waypoints)}`
         : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originStr)}&destination=${encodeURIComponent(destStr)}`;
       const totalDetourSeconds = deduplicatedResults.reduce((acc, r) => acc + (r.stop?.detourSeconds || 0), 0);
-      const response = { stops: deduplicatedResults, totalDetourSeconds, mapsLink };
+      const response = { stops: deduplicatedResults, totalDetourSeconds, mapsLink, system: selectedSystem };
       
       // Store trip in history
       const tripData = {
@@ -1447,7 +1547,7 @@ app.post('/smart-stop', optionalAuth, smartStopLimiter, async (req, res) => {
         stops: deduplicatedResults,
         orderedStops: null,
         totalDetourSeconds,
-        system: 1,
+        system: selectedSystem,
         deviceId: req.headers['x-device-id'],
         mapsLink,
         baseRouteDuration: baseRoute.duration,
@@ -1455,17 +1555,22 @@ app.post('/smart-stop', optionalAuth, smartStopLimiter, async (req, res) => {
       };
       await storeTripInHistory(tripData, req.userId);
       
+      // Increment usage counter for authenticated users
+      if (req.user && req.userId) {
+        await User.incrementTripUsage(req.userId);
+      }
+      
       res.json(response);
     }
   } catch (err) {
     console.error('Smart stop error:', err);
-    const includeDetails = true; // Temporarily enable details to debug
+    const includeDetails = process.env.NODE_ENV === 'development';
     res.status(500).json({ error: 'Failed to process smart stop', ...(includeDetails ? { details: err.message } : {}) });
   }
 });
 
 // ───────────── Multi-Destination Smart-Stop endpoint ─────────────
-app.post('/smart-stop-multi', optionalAuth, smartStopLimiter, async (req, res) => {
+app.post('/smart-stop-multi', requireApiKey, optionalAuth, smartStopLimiter, async (req, res) => {
   console.log('Multi-destination smart-stop request:', { deviceId: req.headers['x-device-id'], body: req.body });
   const contentType = req.headers['content-type'] || '';
   if (!contentType.includes('application/json')) {
@@ -1473,6 +1578,22 @@ app.post('/smart-stop-multi', optionalAuth, smartStopLimiter, async (req, res) =
   }
 
   const { destinations, keywords, system } = req.body;
+  
+  // Check subscription limits for authenticated users (multi-destination)
+  if (req.user && req.userId) {
+    const destinationCount = Array.isArray(destinations) ? destinations.length : 0;
+    const canMakeTrip = await User.canMakeTrip(req.userId, destinationCount);
+    if (!canMakeTrip.allowed) {
+      return res.status(403).json({ 
+        error: canMakeTrip.reason,
+        limit: canMakeTrip.limit,
+        used: canMakeTrip.used,
+        requested: canMakeTrip.requested,
+        tier: canMakeTrip.tier,
+        upgradeRequired: true
+      });
+    }
+  }
 
   // Input validation for multi-destination trips
   const isNonEmptyString = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 200;
@@ -1533,6 +1654,11 @@ app.post('/smart-stop-multi', optionalAuth, smartStopLimiter, async (req, res) =
       destinationCoords.push(coords);
     }
 
+    // Auto-determine system based on total distance (first to last destination)
+    const totalDistanceMeters = getDistanceBetweenCoords(destinationCoords[0], destinationCoords[destinationCoords.length - 1]);
+    const selectedSystem = totalDistanceMeters > 30000 ? 2 : 1;
+    console.log(`🔄 Auto-selected System ${selectedSystem} for multi-destination trip (${Math.round(totalDistanceMeters/1000)}km total, threshold: 30000m)`);
+
     // Process each segment independently
     console.log(`🛣️ Processing ${numSegments} segments...`);
     const segmentResults = [];
@@ -1547,6 +1673,7 @@ app.post('/smart-stop-multi', optionalAuth, smartStopLimiter, async (req, res) =
       const segmentKeywords = keywords[i];
 
       console.log(`\n🔄 Processing segment ${i + 1}: ${origin} → ${destination}`);
+      console.log(`📍 Segment ${i + 1} coordinates: origin=${originCoords.lat},${originCoords.lng} destination=${destCoords.lat},${destCoords.lng}`);
 
       // Get base route for this segment
       const baseRoute = await getRoute(
@@ -1555,42 +1682,262 @@ app.post('/smart-stop-multi', optionalAuth, smartStopLimiter, async (req, res) =
       );
       totalBaseDuration += baseRoute.duration;
 
-      // Process keywords for this segment (same logic as single-destination)
+      // Auto-determine system for this segment based on distance
+      const segmentDistanceMeters = getDistanceBetweenCoords(originCoords, destCoords);
+      const segmentSystem = segmentDistanceMeters > 30000 ? 2 : 1;
+      console.log(`🔄 Segment ${i + 1} auto-selected System ${segmentSystem} (${Math.round(segmentDistanceMeters/1000)}km, threshold: 30000m)`);
+
+      // Process keywords for this segment
       const normalizedKeywords = segmentKeywords.map(k => (typeof k === 'string' ? { keyword: k } : k));
+      console.log(`📋 Segment ${i + 1} keywords with preferences:`, JSON.stringify(normalizedKeywords.map(k => ({ keyword: k.keyword, preference: k.preference })), null, 2));
       const segmentStops = [];
 
-      for (const kwObj of normalizedKeywords) {
-        const keyword = kwObj.keyword || kwObj;
-        const minRating = kwObj.minRating !== undefined ? Number(kwObj.minRating) : null;
-        
-        let stops = await getStopsAlongRoute(originCoords, destCoords, keyword);
-        stops = stops.filter(p => !p.business_status || p.business_status === 'OPERATIONAL');
-        
-        // Apply opening hours filter
-        let originTzMin = await getTimezoneOffsetMinutes(originCoords.lat, originCoords.lng);
-        if (originTzMin === null) originTzMin = 0;
-        const etaOffset = Number(process.env.SYS1_ETA_OFFSET_S || 600);
-        stops = await filterOpenCandidatesWithEta(originCoords, destCoords, baseRoute, stops, etaOffset, originTzMin);
-        
-        // Apply rating filter
-        if (typeof minRating === 'number' && !isNaN(minRating)) {
-          stops = stops.filter(poi => typeof poi.rating === 'number' && poi.rating >= minRating);
-        }
-        
-        if (!stops.length) {
-          console.warn(`⚠️ No stops found for keyword "${keyword}" in segment ${i + 1}`);
-          continue;
+      if (segmentSystem === 2) {
+        // ───────────── SYSTEM 2 LOGIC for this segment (long trips, segment-aware with preferences) ─────────────
+        const segPref = kwObj => (kwObj.preference || 'end');
+
+        // Build per-segment groups with original indices
+        const segments = { start: [], middle: [], end: [] };
+        normalizedKeywords.forEach((kw, idx) => {
+          const segment = segPref(kw);
+          console.log(`   Keyword "${kw.keyword}" → preference: "${kw.preference || 'none'}" → segment: "${segment}"`);
+          if (!segments[segment]) segments[segment] = [];
+          segments[segment].push({ ...kw, __origIndex: idx });
+        });
+        console.log(`📊 Segment ${i + 1} grouped: start=${segments.start.length}, middle=${segments.middle.length}, end=${segments.end.length}`);
+
+        const resultsByOrigIndex = new Map();
+
+        // Helper to apply rating filter
+        function filterByMinRating(pois, minRating) {
+          if (typeof minRating !== 'number' || isNaN(minRating)) return pois;
+          const filtered = pois.filter(poi => typeof poi.rating === 'number' && poi.rating >= minRating);
+          console.log(`[FILTER] minRating: ${minRating} → remaining: ${filtered.length}`);
+          return filtered;
         }
 
-        const best = await findBestStop(
-          `${originCoords.lat},${originCoords.lng}`,
-          `${destCoords.lat},${destCoords.lng}`,
-          baseRoute,
-          stops
-        );
+        // For each segment preference (start, middle, end), fetch candidates and compute best combo
+        for (const segmentName of ['start','middle','end']) {
+          const group = segments[segmentName];
+          if (!group || group.length === 0) continue;
 
-        if (best) {
-          segmentStops.push({ keyword, stop: best });
+          // Sample multiple points across the segment to broaden candidates
+          const sampleCount = Number(process.env.SEGMENT_SAMPLE_POINTS || 5);
+          const samplePoints = getPointsForSegment(baseRoute.polyline, segmentName, sampleCount);
+
+          // Fetch candidate lists per keyword in this segment across sampled points and merge
+          const perKeywordPois = [];
+          const targetCap = Number(process.env.MAX_CANDIDATES_PER_KEYWORD || 8);
+          const endStrictDist = Number(process.env.END_SEGMENT_MAX_DEST_DIST_M || 2000);
+          const endFlexDist = Number(process.env.END_SEGMENT_MAX_DEST_DIST_FLEX_M || 8000);
+          const endAllowedDist = segmentName === 'end' && group.length > 1 ? endFlexDist : endStrictDist;
+          
+          for (const kw of group) {
+            const keyword = kw.keyword;
+            const minRating = kw.minRating !== undefined ? Number(kw.minRating) : null;
+            let collected = [];
+            const seenIds = new Set();
+            const seenCoords = new Set();
+            
+            // First pass: fixed 30km around segment anchor (origin for start, destination for end)
+            const fixedRadius = Number(process.env.START_END_FIXED_RADIUS_M || 23000);
+            const fixedAnchors = segmentName === 'start' ? [originCoords] : segmentName === 'end' ? [destCoords] : [];
+            console.log(`🔍 Segment ${i + 1} [${segmentName}]: Searching for "${keyword}" around ${segmentName === 'end' ? 'destination' : 'origin'} (${fixedAnchors.length} anchor(s))`);
+            for (const anchor of fixedAnchors) {
+              const useRankByDistance = true;
+              const stops = await getStopsAlongRoute(anchor, destCoords, keyword, fixedRadius, useRankByDistance);
+              console.log(`   Found ${stops.length} candidates from fixed anchor search`);
+              for (const poi of stops) {
+                if (typeof minRating === 'number' && !isNaN(minRating)) {
+                  if (!(typeof poi.rating === 'number' && poi.rating >= minRating)) continue;
+                }
+                if (segmentName === 'end') {
+                  const distFromDest = getDistanceBetweenCoords(destCoords, poi.location);
+                  if (distFromDest > endAllowedDist) {
+                    console.log(`   ⛔ Rejected "${poi.name}" (${Math.round(distFromDest/1000)}km from destination, max: ${endAllowedDist}m)`);
+                    continue;
+                  }
+                  console.log(`   ✅ Accepted "${poi.name}" (${Math.round(distFromDest)}m from destination)`);
+                }
+                const id = poi.place_id && String(poi.place_id);
+                const coordKey = `${poi.location.lat.toFixed(6)},${poi.location.lng.toFixed(6)}`;
+                if (id) {
+                  if (seenIds.has(id)) continue;
+                  seenIds.add(id);
+                } else {
+                  if (seenCoords.has(coordKey)) continue;
+                  seenCoords.add(coordKey);
+                }
+                collected.push(poi);
+                if (collected.length >= targetCap) break;
+              }
+            }
+            
+            // Second pass: expand across segment only if none found in fixed radius
+            // For "end" preference, skip second pass (sample points) - we should only search near destination
+            if (collected.length < Math.max(1, targetCap) && segmentName !== 'end') {
+              console.log(`   Expanding search to ${samplePoints.length} sample points along route`);
+              for (const sp of samplePoints) {
+                const radius = Number(process.env.SEGMENT_SEARCH_RADIUS_M || 30000);
+                const useRankByDistance = true;
+                const stops = await getStopsAlongRoute(sp, destCoords, keyword, radius, useRankByDistance);
+                for (const poi of stops) {
+                  if (typeof minRating === 'number' && !isNaN(minRating)) {
+                    if (!(typeof poi.rating === 'number' && poi.rating >= minRating)) continue;
+                  }
+                  // For "end", we already filtered in first pass, so skip here
+                  if (segmentName === 'end') {
+                    if (getDistanceBetweenCoords(destCoords, poi.location) > endAllowedDist) continue;
+                  }
+                  const id = poi.place_id && String(poi.place_id);
+                  const coordKey = `${poi.location.lat.toFixed(6)},${poi.location.lng.toFixed(6)}`;
+                  if (id) {
+                    if (seenIds.has(id)) continue;
+                    seenIds.add(id);
+                  } else {
+                    if (seenCoords.has(coordKey)) continue;
+                    seenCoords.add(coordKey);
+                  }
+                  collected.push(poi);
+                  if (collected.length >= targetCap) break;
+                }
+                if (collected.length >= targetCap) break;
+              }
+            }
+            
+            // Pre-filter by business status
+            collected = collected.filter(p => !p.business_status || p.business_status === 'OPERATIONAL');
+            
+            // Apply opening-hours filter
+            let etaOffset = 0;
+            if (segmentName === 'start') etaOffset = Number(process.env.START_SEGMENT_ETA_OFFSET_S || 600);
+            else if (segmentName === 'middle') etaOffset = Number(process.env.MIDDLE_SEGMENT_ETA_OFFSET_S || Math.floor(baseRoute.duration/2));
+            else if (segmentName === 'end') etaOffset = Number(process.env.END_SEGMENT_ETA_OFFSET_S || baseRoute.duration - 600);
+            const openFiltered = await filterOpenCandidatesWithEta(originCoords, destCoords, baseRoute, collected, etaOffset);
+            perKeywordPois.push(openFiltered);
+          }
+
+          // End-segment fallback: expand destination radius if needed
+          if (segmentName === 'end') {
+            for (let idxInGroup = 0; idxInGroup < perKeywordPois.length; idxInGroup++) {
+              if (perKeywordPois[idxInGroup] && perKeywordPois[idxInGroup].length > 0) continue;
+              const kw = group[idxInGroup];
+              const keyword = kw.keyword;
+              const minRating = kw.minRating !== undefined ? Number(kw.minRating) : null;
+              let radius = Number(process.env.END_SEGMENT_MAX_DEST_DIST_M || 2000);
+              const step = Number(process.env.END_SEGMENT_EXPAND_STEP_M || 20000);
+              const maxRadius = Number(process.env.END_SEGMENT_EXPAND_MAX_M || 200000);
+              const seenIds = new Set();
+              const seenCoords = new Set();
+              const collectedExp = [];
+              while (radius <= maxRadius && collectedExp.length === 0) {
+                const stops = await getStopsAlongRoute(destCoords, destCoords, keyword, radius, false);
+                for (const poi of stops) {
+                  if (typeof minRating === 'number' && !isNaN(minRating)) {
+                    if (!(typeof poi.rating === 'number' && poi.rating >= minRating)) continue;
+                  }
+                  const id = poi.place_id && String(poi.place_id);
+                  const coordKey = `${poi.location.lat.toFixed(6)},${poi.location.lng.toFixed(6)}`;
+                  if (id) {
+                    if (seenIds.has(id)) continue;
+                    seenIds.add(id);
+                  } else {
+                    if (seenCoords.has(coordKey)) continue;
+                    seenCoords.add(coordKey);
+                  }
+                  collectedExp.push(poi);
+                  if (collectedExp.length >= targetCap) break;
+                }
+                if (collectedExp.length === 0) radius += step;
+              }
+              perKeywordPois[idxInGroup] = collectedExp;
+            }
+          }
+
+          const combo = await findBestStopsComboRouteConditioned(
+            `${originCoords.lat},${originCoords.lng}`,
+            `${destCoords.lat},${destCoords.lng}`,
+            baseRoute,
+            perKeywordPois,
+            segmentName,
+            baseRoute.polyline,
+            { maxCandidatesPerKeyword: Number(process.env.MAX_CANDIDATES_PER_KEYWORD || 6), beamWidth: Number(process.env.BEAM_WIDTH || 5) }
+          );
+
+          if (combo && combo.selectedByKeywordIndex) {
+            // Map results back to original keyword indices
+            Object.entries(combo.selectedByKeywordIndex).forEach(([kwIdxStr, stop]) => {
+              const kwIdx = parseInt(kwIdxStr);
+              if (kwIdx >= 0 && kwIdx < group.length) {
+                const { __origIndex, keyword } = group[kwIdx];
+                resultsByOrigIndex.set(__origIndex, { keyword, stop });
+              }
+            });
+          } else {
+            // Fallback: choose best per keyword independently
+            for (let idxInGroup = 0; idxInGroup < group.length; idxInGroup++) {
+              const kw = group[idxInGroup];
+              const stops = perKeywordPois[idxInGroup] || [];
+              if (!stops.length) continue;
+              const bestInd = await findBestStop(
+                `${originCoords.lat},${originCoords.lng}`,
+                `${destCoords.lat},${destCoords.lng}`,
+                baseRoute,
+                stops
+              );
+              if (bestInd) {
+                const { __origIndex, keyword } = group[idxInGroup];
+                resultsByOrigIndex.set(__origIndex, { keyword, stop: bestInd });
+              }
+            }
+          }
+        }
+
+        // Convert results to segmentStops array in original keyword order
+        normalizedKeywords.forEach((kw, idx) => {
+          const result = resultsByOrigIndex.get(idx);
+          if (result) {
+            segmentStops.push(result);
+          }
+        });
+
+      } else {
+        // ───────────── SYSTEM 1 LOGIC for this segment (short trips, no preferences) ─────────────
+        console.log(`⚠️ Segment ${i + 1} using System 1 (short trip), preferences will be ignored`);
+        for (const kwObj of normalizedKeywords) {
+          const keyword = kwObj.keyword || kwObj;
+          const minRating = kwObj.minRating !== undefined ? Number(kwObj.minRating) : null;
+          console.log(`   System 1: Searching for "${keyword}" from origin (${originCoords.lat},${originCoords.lng})`);
+          
+          let stops = await getStopsAlongRoute(originCoords, destCoords, keyword);
+          stops = stops.filter(p => !p.business_status || p.business_status === 'OPERATIONAL');
+          
+          // Apply opening hours filter
+          let originTzMin = await getTimezoneOffsetMinutes(originCoords.lat, originCoords.lng);
+          if (originTzMin === null) originTzMin = 0;
+          const etaOffset = Number(process.env.SYS1_ETA_OFFSET_S || 600);
+          stops = await filterOpenCandidatesWithEta(originCoords, destCoords, baseRoute, stops, etaOffset, originTzMin);
+          
+          // Apply rating filter
+          if (typeof minRating === 'number' && !isNaN(minRating)) {
+            stops = stops.filter(poi => typeof poi.rating === 'number' && poi.rating >= minRating);
+          }
+          
+          if (!stops.length) {
+            console.warn(`⚠️ No stops found for keyword "${keyword}" in segment ${i + 1}`);
+            continue;
+          }
+
+          const best = await findBestStop(
+            `${originCoords.lat},${originCoords.lng}`,
+            `${destCoords.lat},${destCoords.lng}`,
+            baseRoute,
+            stops
+          );
+
+          if (best) {
+            segmentStops.push({ keyword, stop: best });
+          }
         }
       }
 
@@ -1676,6 +2023,7 @@ app.post('/smart-stop-multi', optionalAuth, smartStopLimiter, async (req, res) =
       totalBaseDuration,
       totalDetourSeconds,
       mapsLink,
+      system: selectedSystem,
       summary: {
         totalSegments: numSegments,
         totalStops: allStops.length,
@@ -1691,7 +2039,7 @@ app.post('/smart-stop-multi', optionalAuth, smartStopLimiter, async (req, res) =
       stops: allStops,
       orderedStops: null,
       totalDetourSeconds,
-      system: system || 1,
+      system: selectedSystem,
       deviceId: req.headers['x-device-id'],
       mapsLink,
       baseRouteDuration: totalBaseDuration,
@@ -1699,13 +2047,18 @@ app.post('/smart-stop-multi', optionalAuth, smartStopLimiter, async (req, res) =
       isMultiDestination: true
     };
     await storeTripInHistory(tripData, req.userId);
+    
+    // Increment usage counter for authenticated users
+    if (req.user && req.userId) {
+      await User.incrementTripUsage(req.userId);
+    }
 
     console.log(`🎯 Multi-destination trip complete: ${allStops.length} total stops, ${Math.round(totalDetourSeconds / 60)}min total detour`);
     res.json(response);
 
   } catch (err) {
     console.error('Multi-destination smart stop error:', err);
-    const includeDetails = true; // Temporarily enable details to debug
+    const includeDetails = process.env.NODE_ENV === 'development';
     res.status(500).json({ error: 'Failed to process multi-destination smart stop', ...(includeDetails ? { details: err.message } : {}) });
   }
 });
@@ -1713,7 +2066,7 @@ app.post('/smart-stop-multi', optionalAuth, smartStopLimiter, async (req, res) =
 // ───────────── History API endpoints ─────────────
 
 // Get trip history for a user (authenticated) or device (fallback)
-app.get('/history', optionalAuth, async (req, res) => {
+app.get('/history', requireApiKey, optionalAuth, async (req, res) => {
   try {
     let trips = [];
     
@@ -1763,7 +2116,7 @@ app.get('/history/stats', authenticateToken, async (req, res) => {
 });
 
 // Get specific trip details
-app.get('/history/:tripId', optionalAuth, async (req, res) => {
+app.get('/history/:tripId', requireApiKey, optionalAuth, async (req, res) => {
   try {
     const { tripId } = req.params;
     const deviceId = req.headers['x-device-id'];
@@ -1799,7 +2152,7 @@ app.get('/history/:tripId', optionalAuth, async (req, res) => {
 });
 
 // Delete a trip from history
-app.delete('/history/:tripId', optionalAuth, async (req, res) => {
+app.delete('/history/:tripId', requireApiKey, optionalAuth, async (req, res) => {
   try {
     const { tripId } = req.params;
     const deviceId = req.headers['x-device-id'];
@@ -1832,7 +2185,7 @@ app.delete('/history/:tripId', optionalAuth, async (req, res) => {
 });
 
 // Clear all history for a device
-app.delete('/history', optionalAuth, async (req, res) => {
+app.delete('/history', requireApiKey, optionalAuth, async (req, res) => {
   try {
     const deviceId = req.headers['x-device-id'];
     
@@ -1851,24 +2204,444 @@ app.delete('/history', optionalAuth, async (req, res) => {
   }
 });
 
-// ───────────── Simple API test endpoint ─────────────
-app.get('/test/google', requireDevice, async (_req, res) => {
+// ───────────── Subscription API endpoints ─────────────
+
+// Get subscription status
+app.get('/api/subscription/status', authenticateToken, async (req, res) => {
   try {
-    const result = await axios.get('https://maps.googleapis.com/maps/api/geocode/json', {
-      params: { address: 'Chisinau', key: process.env.GOOGLE_MAPS_API_KEY }
-    });
-    res.json(result.data);
-  } catch (error) {
-    console.error('Geocode fetch error:', error.response?.data || error.message);
-    res.status(500).json({ error: error.response?.data || error.message });
+    const subscription = await User.getSubscription(req.userId);
+    
+    if (!subscription) {
+      return res.status(404).json({ error: 'Subscription not found' });
+    }
+    
+    res.json({ subscription });
+  } catch (err) {
+    console.error('Subscription status error:', err);
+    res.status(500).json({ error: 'Failed to fetch subscription status' });
   }
+});
+
+// Create Paddle checkout session
+app.post('/api/subscription/checkout', authenticateToken, async (req, res) => {
+  try {
+    const { tier } = req.body;
+    
+    if (!['basic', 'full'].includes(tier)) {
+      return res.status(400).json({ error: 'Invalid subscription tier' });
+    }
+    
+    const user = await User.findById(req.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    
+    // Paddle product IDs
+    const PADDLE_PRODUCTS = {
+      basic: 'pri_01k86ws324fsggp7ptwfb1hjy6',
+      full: 'pri_01k86wzcy8jy2qc9qabardwx7m'
+    };
+    
+    // Return the product ID and user info for frontend to handle
+    const checkoutData = {
+      productId: PADDLE_PRODUCTS[tier],
+      tier,
+      userEmail: user.email,
+      userId: req.userId
+      // TODO: Add webhook URL and checkout URL when implementing Paddle properly
+    };
+    
+    res.json({ checkout: checkoutData });
+  } catch (err) {
+    console.error('Checkout creation error:', err);
+    res.status(500).json({ error: 'Failed to create checkout session' });
+  }
+});
+
+// Cancel subscription
+app.post('/api/subscription/cancel', authenticateToken, async (req, res) => {
+  try {
+    await User.cancelSubscription(req.userId);
+    
+    // TODO: Cancel subscription in Paddle when implementing payment integration
+    
+    res.json({ 
+      message: 'Subscription cancelled successfully',
+      note: 'Your subscription will remain active until the end of the current billing period'
+    });
+  } catch (err) {
+    console.error('Subscription cancellation error:', err);
+    res.status(500).json({ error: 'Failed to cancel subscription' });
+  }
+});
+
+// Paddle checkout initiation
+app.post('/api/paddle/start', optionalAuth, async (req, res) => {
+  try {
+    const { priceId } = req.body;
+    if (!priceId) return res.status(400).json({ error: 'Missing plan' });
+
+    // Map price ID to plan name
+    const priceToPlan = {
+      'pri_01k86ws324fsggp7ptwfb1hjy6': 'basic',
+      'pri_01k86wzcy8jy2qc9qabardwx7m': 'full'
+    };
+    
+    const planName = priceToPlan[priceId];
+    if (!planName) {
+      return res.status(400).json({ error: 'Invalid price ID' });
+    }
+
+    // Check if user is authenticated
+    if (!req.userId) {
+      return res.json({ redirect: `/signup?plan=${planName}` });
+    }
+
+    // Get user info for custom_data and existing customer ID
+    const user = await User.findById(req.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // User is authenticated, proceed with checkout
+    return res.json({ 
+      proceed: true,
+      userId: req.userId,
+      tier: planName,
+      customerId: user.subscription?.paddleCustomerId || null
+    });
+  } catch (err) {
+    console.error('Paddle start error:', err);
+    res.status(500).json({ error: 'Failed to start checkout' });
+  }
+});
+
+// Paddle subscription status
+app.get('/api/paddle/status', authenticateToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    res.json({
+      subscription: user.subscription,
+      usage: user.usage
+    });
+  } catch (err) {
+    console.error('Paddle status error:', err);
+    res.status(500).json({ error: 'Failed to get subscription status' });
+  }
+});
+
+// Paddle webhook handler
+app.post('/api/paddle/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+  try {
+    // Validate HMAC signature
+    const webhookSecret = process.env.PADDLE_NOTIFICATION_SECRET;
+    const signature = req.headers['paddle-signature'];
+    
+    if (!signature || !webhookSecret) {
+      return res.status(401).json({ error: 'Missing signature or secret' });
+    }
+
+    // Verify signature (Paddle uses timestamped format: ts=timestamp,v1=signature)
+    const crypto = require('crypto');
+    
+    // Handle both timestamped format (ts=...,v1=...) and simple HMAC
+    let isValid = false;
+    if (signature.includes('ts=') && signature.includes('v1=')) {
+      // Timestamped format: extract v1 signature
+      const parts = signature.split(',');
+      const v1Part = parts.find(p => p.startsWith('v1='));
+      if (v1Part) {
+        const receivedSig = v1Part.split('=')[1];
+        const expectedSignature = crypto
+          .createHmac('sha256', webhookSecret)
+          .update(req.body)
+          .digest('hex');
+        isValid = crypto.timingSafeEqual(
+          Buffer.from(receivedSig),
+          Buffer.from(expectedSignature)
+        );
+      }
+    } else {
+      // Simple HMAC format (fallback)
+      const expectedSignature = crypto
+        .createHmac('sha256', webhookSecret)
+        .update(req.body)
+        .digest('hex');
+      isValid = crypto.timingSafeEqual(
+        Buffer.from(signature),
+        Buffer.from(expectedSignature)
+      );
+    }
+    
+    if (!isValid) {
+      console.error('Invalid webhook signature');
+      return res.status(401).json({ error: 'Invalid signature' });
+    }
+
+    const event = JSON.parse(req.body);
+    console.log('Paddle webhook received:', event.type);
+
+    // Handle different event types with error handling
+    try {
+      switch (event.type) {
+        case 'subscription.created':
+          await handleSubscriptionCreated(event);
+          break;
+        case 'transaction.completed':
+          await handleTransactionCompleted(event);
+          break;
+        case 'subscription.updated':
+          await handleSubscriptionUpdated(event);
+          break;
+        case 'subscription.canceled':
+          await handleSubscriptionCanceled(event);
+          break;
+        case 'payment.failed':
+          await handlePaymentFailed(event);
+          break;
+        default:
+          console.log('Unhandled event type:', event.type);
+      }
+    } catch (handlerError) {
+      // Log but don't fail the webhook - we already validated signature
+      console.error(`Error handling ${event.type}:`, handlerError);
+      // Still return 204 to prevent Paddle retries for our bugs
+      return res.status(204).send();
+    }
+
+    res.status(204).send(); // No content
+  } catch (err) {
+    console.error('Paddle webhook error:', err);
+    res.status(500).json({ error: 'Webhook processing failed' });
+  }
+});
+
+// Webhook event handlers
+async function handleSubscriptionCreated(event) {
+  const { data } = event;
+  const customerId = data.customer_id;
+  const subscriptionId = data.id;
+  const email = data.customer?.email;
+  
+  // Determine tier from price ID or custom_data
+  let tier = 'free';
+  const priceId = data.items?.[0]?.price?.id;
+  if (priceId === 'pri_01k86ws324fsggp7ptwfb1hjy6') {
+    tier = 'basic';
+  } else if (priceId === 'pri_01k86wzcy8jy2qc9qabardwx7m') {
+    tier = 'full';
+  }
+  
+  // Use custom_data.userId if available (most reliable), otherwise search by email/customer ID
+  let user = null;
+  const customData = data.custom_data;
+  if (customData?.userId) {
+    user = await User.findById(customData.userId);
+    if (customData.tier) {
+      tier = customData.tier; // Use tier from custom_data if available
+    }
+  }
+  
+  if (!user && customerId) {
+    user = await User.findByPaddleCustomerId(customerId);
+  }
+  if (!user && email) {
+    user = await User.findByEmail(email);
+  }
+
+  if (user) {
+    // Only update if subscription doesn't already exist (idempotency check)
+    if (user.subscription?.paddleSubscriptionId === subscriptionId) {
+      console.log(`Subscription ${subscriptionId} already processed for user ${user._id}`);
+      return;
+    }
+    
+    await User.updateSubscription(user._id, {
+      tier: tier,
+      paddleCustomerId: customerId,
+      paddleSubscriptionId: subscriptionId,
+      subscriptionStatus: 'active',
+      currentPeriodEnd: data.next_billed_at ? new Date(data.next_billed_at) : undefined,
+      status: 'active'
+    });
+    console.log(`✅ Subscription created for user ${user._id}, tier: ${tier}`);
+  } else {
+    console.warn('⚠️ Could not find user for subscription:', { customerId, email, customData });
+  }
+}
+
+async function handleTransactionCompleted(event) {
+  const { data } = event;
+  const customerId = data.customer_id;
+  
+  // Find user using same logic as subscription.created
+  let user = null;
+  const customData = data.custom_data;
+  if (customData?.userId) {
+    user = await User.findById(customData.userId);
+  }
+  
+  if (!user && customerId) {
+    user = await User.findByPaddleCustomerId(customerId);
+  }
+  
+  if (!user && data.customer?.email) {
+    user = await User.findByEmail(data.customer.email);
+  }
+  
+  if (user) {
+    await User.updateSubscription(user._id, {
+      subscriptionStatus: 'active',
+      currentPeriodEnd: data.next_billed_at ? new Date(data.next_billed_at) : undefined,
+      status: 'active'
+    });
+    console.log(`✅ Transaction completed for user ${user._id}`);
+  }
+}
+
+async function handleSubscriptionUpdated(event) {
+  const { data } = event;
+  const customerId = data.customer_id;
+  
+  // Determine tier from price ID if items changed
+  let tier = null;
+  const priceId = data.items?.[0]?.price?.id;
+  if (priceId === 'pri_01k86ws324fsggp7ptwfb1hjy6') {
+    tier = 'basic';
+  } else if (priceId === 'pri_01k86wzcy8jy2qc9qabardwx7m') {
+    tier = 'full';
+  }
+  
+  // Find user
+  let user = null;
+  const customData = data.custom_data;
+  if (customData?.userId) {
+    user = await User.findById(customData.userId);
+    if (customData.tier && !tier) {
+      tier = customData.tier;
+    }
+  }
+  
+  if (!user && customerId) {
+    user = await User.findByPaddleCustomerId(customerId);
+  }
+  
+  if (user) {
+    const updateData = {
+      subscriptionStatus: data.status,
+      currentPeriodEnd: data.next_billed_at ? new Date(data.next_billed_at) : undefined
+    };
+    
+    if (tier) {
+      updateData.tier = tier;
+    }
+    
+    await User.updateSubscription(user._id, updateData);
+    console.log(`✅ Subscription updated for user ${user._id}`);
+  }
+}
+
+async function handleSubscriptionCanceled(event) {
+  const { data } = event;
+  const customerId = data.customer_id;
+  
+  // Find user using same logic
+  let user = null;
+  const customData = data.custom_data;
+  if (customData?.userId) {
+    user = await User.findById(customData.userId);
+  }
+  
+  if (!user && customerId) {
+    user = await User.findByPaddleCustomerId(customerId);
+  }
+  
+  if (user) {
+    await User.updateSubscription(user._id, {
+      subscriptionStatus: 'canceled',
+      status: 'cancelled'
+    });
+    console.log(`✅ Subscription canceled for user ${user._id}`);
+  }
+}
+
+async function handlePaymentFailed(event) {
+  const { data } = event;
+  const customerId = data.customer_id;
+  
+  // Find user using same logic
+  let user = null;
+  const customData = data.custom_data;
+  if (customData?.userId) {
+    user = await User.findById(customData.userId);
+  }
+  
+  if (!user && customerId) {
+    user = await User.findByPaddleCustomerId(customerId);
+  }
+  
+  if (user) {
+    await User.updateSubscription(user._id, {
+      subscriptionStatus: 'past_due',
+      status: 'past_due'
+    });
+    console.log(`⚠️ Payment failed for user ${user._id}`);
+  }
+}
+
+
+// Usage info endpoint
+app.get('/usage', (req, res) => {
+  const deviceId = req.headers['x-device-id'];
+  const apiKey = req.headers['x-api-key'];
+  
+  // If API key provided, unlimited usage
+  if (apiKey && isKeyAllowed(apiKey, deviceId)) {
+    return res.json({
+      type: 'premium',
+      unlimited: true,
+      message: 'Unlimited access with API key'
+    });
+  }
+  
+  // Check free tier usage
+  if (!deviceId) {
+    return res.status(400).json({ error: 'Device ID required' });
+  }
+  
+  const now = Date.now();
+  const deviceUsageData = deviceUsage.get(deviceId) || { count: 0, resetTime: now + (24 * 60 * 60 * 1000) };
+  
+  // Reset counter if 24 hours have passed
+  if (now > deviceUsageData.resetTime) {
+    deviceUsageData.count = 0;
+    deviceUsageData.resetTime = now + (24 * 60 * 60 * 1000);
+    deviceUsage.set(deviceId, deviceUsageData);
+  }
+  
+  const FREE_REQUESTS_LIMIT = 10;
+  const remaining = Math.max(0, FREE_REQUESTS_LIMIT - deviceUsageData.count);
+  const resetTime = new Date(deviceUsageData.resetTime).toISOString();
+  
+  res.json({
+    type: 'free',
+    remaining,
+    limit: FREE_REQUESTS_LIMIT,
+    used: deviceUsageData.count,
+    resetTime,
+    message: remaining > 0 
+      ? `${remaining} free requests remaining` 
+      : 'Free limit exceeded. API key required.'
+  });
 });
 
 // Health check
 app.get('/healthz', (_req, res) => res.status(200).json({ status: 'ok', version: APP_VERSION }));
 
 // ───────────── Start server ─────────────
-const PORT = process.env.PORT || 3000; // Prefer env PORT
+const PORT = process.env.PORT || 8080; // Elastic Beanstalk uses 8080 by default
 
 // Initialize database connection and start server
 async function startServer() {
@@ -1882,12 +2655,14 @@ async function startServer() {
       console.log(`🔐 Authentication: Disabled (database unavailable)`);
     }
     
-app.listen(PORT, () => {
-  console.log(`✅ Server running on http://localhost:${PORT}`);
-  console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(`🔧 Port: ${PORT}`);
-  console.log(`🧩 Version: ${APP_VERSION}`);
-});
+    // Start server on PORT (nginx will proxy from 80/443 to this port)
+    app.listen(PORT, () => {
+      console.log(`✅ Server running on port ${PORT}`);
+      console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
+      console.log(`🧩 Version: ${APP_VERSION}`);
+      console.log(`📡 Ready to accept connections (nginx proxies 80/443 → ${PORT})`);
+    });
+    
   } catch (error) {
     console.error('❌ Failed to start server:', error);
     process.exit(1);

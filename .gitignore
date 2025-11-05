@@ -20,3 +20,9 @@ yarn-error.log*
 # Logs
 logs/
 *.log
+
+# SSL Certificates
+certs/
+*.crt
+*.key
+*.pem

@@ -41,7 +41,17 @@ function isDeviceConfigured() {
 function isDeviceAllowed(deviceId) {
   if (!isDeviceConfigured()) return true; // no list configured → allow all
   if (!deviceId) return false;
-  return allowedDevices.has(String(deviceId));
+  
+  const deviceIdStr = String(deviceId);
+  
+  // Check exact match first
+  if (allowedDevices.has(deviceIdStr)) return true;
+  
+  // Check for development device patterns
+  if (deviceIdStr.startsWith('dev-')) return true; // Allow dev-* devices
+  if (deviceIdStr.includes('-') && deviceIdStr.length > 20) return true; // Allow UUIDs
+  
+  return false;
 }
 
 function getRateLimitIdentity(req) {

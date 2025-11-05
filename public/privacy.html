@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
   <!-- Header -->
@@ -40,8 +41,39 @@
         </nav>
         
         <div class="header-actions">
-          <button class="theme-toggle" onclick="toggleTheme()">
+          <a href="pricing.html" class="upgrade-cta" style="display: inline-flex;">
+            <span class="upgrade-cta-icon">
+              <i class="fas fa-crown"></i>
+            </span>
+            <span>Upgrade</span>
+          </a>
+          <button class="theme-toggle" id="themeToggle">
             <i class="fas fa-moon"></i>
+          </button>
+          <div class="user-menu">
+            <button class="user-avatar" id="userMenuToggle" onclick="toggleUserMenu()">
+              <i class="fas fa-user-circle"></i>
+            </button>
+            <div class="user-dropdown" id="userDropdown">
+              <div id="userInfo" style="display: none;">
+                <div class="user-info">
+                  <span id="userName"></span>
+                  <span id="userEmail"></span>
+                </div>
+                <hr>
+                <a href="home" onclick="navigateToSection('account')"><i class="fas fa-user"></i> Account</a>
+                <a href="home" onclick="navigateToSection('settings')"><i class="fas fa-cog"></i> Settings</a>
+                <hr>
+                <a href="#logout" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+              </div>
+              <div id="authButtons" style="display: none;">
+                <a href="#login" id="loginBtn"><i class="fas fa-sign-in-alt"></i> Login</a>
+                <a href="#register" id="registerBtn"><i class="fas fa-user-plus"></i> Register</a>
+              </div>
+            </div>
+          </div>
+          <button class="mobile-menu-toggle" id="mobileMenuToggle">
+            <i class="fas fa-bars"></i>
           </button>
         </div>
       </div>
@@ -54,7 +86,7 @@
       <!-- Page Header -->
       <div class="page-header">
         <h1><i class="fas fa-shield-alt"></i> Privacy Policy</h1>
-        <p>Last updated: September 28, 2024</p>
+        <p>Last updated: September 28, 2025</p>
       </div>
       
       <!-- Privacy Policy Container -->
@@ -77,7 +109,7 @@
                 </span>
             <span class="badge-simple badge-info">
                   <i class="fas fa-calendar-alt"></i>
-                  Updated Sep 28, 2024
+                  Updated Sep 28, 2025
                 </span>
               </div>
           <div class="hero-actions-simple">
@@ -85,9 +117,9 @@
               <i class="fas fa-print"></i>
               Print Policy
             </button>
-            <button class="btn-simple btn-primary" onclick="downloadDocument()">
-              <i class="fas fa-download"></i>
-              Download Policy
+            <button class="btn-simple btn-primary" onclick="downloadPDF()">
+              <i class="fas fa-file-pdf"></i>
+              Download PDF
             </button>
           </div>
         </div>
@@ -107,7 +139,16 @@
                 </div>
               </div>
               <div class="section-body">
-                <p class="lead">Smart Stop Assistant ("we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our route planning service at app.stopassistant.com.</p>
+                <p class="lead"><strong>Digital Bay SRL</strong> ("we," "our," or "us") operates Smart Stop Assistant and is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our route planning service at stopassistant.com.</p>
+                <div class="highlight-card">
+                  <div class="highlight-icon">
+                    <i class="fas fa-building"></i>
+                  </div>
+                  <div class="highlight-content">
+                    <h4>Legal Entity</h4>
+                    <p><strong>Digital Bay SRL</strong> is the legal entity providing and operating the Smart Stop Assistant service. All references to "we," "our," or "us" in this Privacy Policy refer to Digital Bay SRL.</p>
+                  </div>
+                </div>
                 <div class="highlight-card">
                   <div class="highlight-icon">
                     <i class="fas fa-shield-check"></i>
@@ -403,7 +444,7 @@
               <i class="fas fa-shield-check"></i>
               <span>GDPR Compliant & Regularly Updated</span>
           </div>
-          <p class="footer-meta-simple">Last updated: September 28, 2024 | Version 1.0</p>
+          <p class="footer-meta-simple">Last updated: September 28, 2025 | Version 1.0</p>
         </div>
       </div>
     </div>
@@ -425,7 +466,7 @@
           <h4>Product</h4>
           <ul>
             <li><a href="features">Features</a></li>
-            <li><a href="home#pricing">Pricing</a></li>
+            <li><a href="pricing">Pricing</a></li>
             <li><a href="home#api">API</a></li>
           </ul>
         </div>
@@ -447,10 +488,24 @@
             <li><a href="terms">Terms</a></li>
           </ul>
         </div>
+        
+        <div class="footer-section" style="display: block;">
+          <h4>Get More</h4>
+          <p style="margin-bottom: 1rem; font-size: 0.875rem; color: var(--text-secondary);">
+            Unlock more trips and advanced features
+          </p>
+          <a href="pricing.html" class="upgrade-cta">
+            <span class="upgrade-cta-icon">
+              <i class="fas fa-crown"></i>
+            </span>
+            <span>View Plans</span>
+            <i class="fas fa-arrow-right"></i>
+          </a>
+        </div>
       </div>
       
       <div class="footer-bottom">
-        <p>&copy; 2024 Smart Stop Assistant. All rights reserved.</p>
+        <p>&copy; 2025 Smart Stop Assistant. All rights reserved.</p>
         <div class="social-links">
           <a href="#"><i class="fab fa-twitter"></i></a>
           <a href="#"><i class="fab fa-facebook"></i></a>
@@ -459,6 +514,66 @@
       </div>
     </div>
   </footer>
+
+  <!-- Login Modal -->
+  <div id="loginModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Sign In</h2>
+        <button class="modal-close" onclick="closeLogin()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="loginForm">
+          <div class="form-group">
+            <label for="loginEmail">Email</label>
+            <input type="email" id="loginEmail" required>
+          </div>
+          <div class="form-group">
+            <label for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" required>
+          </div>
+          <button type="submit" class="btn btn-primary">Sign In</button>
+        </form>
+        <p class="auth-switch">
+          Don't have an account? <a href="#" onclick="switchToRegister()">Sign up here</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Register Modal -->
+  <div id="registerModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Create Account</h2>
+        <button class="modal-close" onclick="closeRegister()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="registerForm">
+          <div class="form-group">
+            <label for="registerName">Full Name</label>
+            <input type="text" id="registerName" required>
+          </div>
+          <div class="form-group">
+            <label for="registerEmail">Email</label>
+            <input type="email" id="registerEmail" required>
+          </div>
+          <div class="form-group">
+            <label for="registerPassword">Password</label>
+            <input type="password" id="registerPassword" required>
+          </div>
+          <div class="form-group">
+            <label for="confirmPassword">Confirm Password</label>
+            <input type="password" id="confirmPassword" required>
+          </div>
+          <button type="submit" class="btn btn-primary">Create Account</button>
+        </form>
+        <p class="auth-switch">
+          Already have an account? <a href="#" onclick="switchToLogin()">Sign in here</a>
+        </p>
+      </div>
+    </div>
+  </div>
 
   <!-- Scripts -->
   <script>
@@ -474,15 +589,313 @@
 
     // Navigate to specific section in main app
     function navigateToSection(section) {
-      // Store the target section in localStorage
       localStorage.setItem('targetSection', section);
-      // Navigate to home page
       window.location.href = 'home';
+    }
+
+    // Toggle user menu
+    function toggleUserMenu() {
+      const dropdown = document.getElementById('userDropdown');
+      if (dropdown) {
+        dropdown.classList.toggle('show');
+      }
+    }
+
+    // Close user menu when clicking outside
+    document.addEventListener('click', function(event) {
+      const userMenu = document.querySelector('.user-menu');
+      const dropdown = document.getElementById('userDropdown');
+      
+      if (userMenu && dropdown && !userMenu.contains(event.target)) {
+        dropdown.classList.remove('show');
+      }
+    });
+
+    // Authentication state management
+    let authToken = localStorage.getItem('authToken');
+    let currentUser = null;
+
+    // Load user profile if authenticated
+    async function loadUserProfile() {
+      if (!authToken) return;
+      
+      try {
+        const response = await fetch('/api/user/profile', {
+          headers: {
+            'Authorization': `Bearer ${authToken}`
+          }
+        });
+        
+        if (response.ok) {
+          currentUser = await response.json();
+          updateUserInterface();
+        } else {
+          localStorage.removeItem('authToken');
+          authToken = null;
+        }
+      } catch (error) {
+        console.error('Error loading user profile:', error);
+      }
+    }
+
+    // Update user interface based on auth state
+    function updateUserInterface() {
+      const userInfo = document.getElementById('userInfo');
+      const authButtons = document.getElementById('authButtons');
+      const userName = document.getElementById('userName');
+      const userEmail = document.getElementById('userEmail');
+      
+      if (currentUser && userInfo && authButtons) {
+        userInfo.style.display = 'block';
+        authButtons.style.display = 'none';
+        
+        if (userName) userName.textContent = currentUser.name || 'User';
+        if (userEmail) userEmail.textContent = currentUser.email || '';
+      } else if (userInfo && authButtons) {
+        userInfo.style.display = 'none';
+        authButtons.style.display = 'block';
+      }
+    }
+
+    // Logout function
+    function logout() {
+      localStorage.removeItem('authToken');
+      authToken = null;
+      currentUser = null;
+      updateUserInterface();
+      showNotification('Logged out successfully', 'success');
+    }
+
+    // Notification function
+    function showNotification(message, type = 'info') {
+      const notification = document.createElement('div');
+      notification.className = `notification notification-${type}`;
+      notification.innerHTML = `
+        <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+        <span>${message}</span>
+      `;
+      
+      document.body.appendChild(notification);
+      setTimeout(() => notification.classList.add('show'), 100);
+      
+      setTimeout(() => {
+        notification.classList.remove('show');
+        setTimeout(() => notification.remove(), 300);
+      }, 3000);
+    }
+
+    // Modal functions (copied from main page)
+    function showLogin() {
+      const modal = document.getElementById('loginModal');
+      if (modal) {
+        modal.classList.add('show');
+        modal.style.display = 'flex';
+      }
+    }
+
+    function closeLogin() {
+      const modal = document.getElementById('loginModal');
+      if (modal) {
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+      }
+      document.getElementById('loginForm').reset();
+    }
+
+    function showRegister() {
+      const modal = document.getElementById('registerModal');
+      if (modal) {
+        modal.classList.add('show');
+        modal.style.display = 'flex';
+      }
+    }
+
+    function closeRegister() {
+      const modal = document.getElementById('registerModal');
+      if (modal) {
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+      }
+      document.getElementById('registerForm').reset();
+    }
+
+    function switchToRegister() {
+      closeLogin();
+      showRegister();
+    }
+
+    function switchToLogin() {
+      closeRegister();
+      showLogin();
+    }
+
+    // Get or create device ID
+    function getOrCreateDeviceId() {
+      let deviceId = localStorage.getItem('deviceId');
+      if (!deviceId) {
+        deviceId = 'web_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
+        localStorage.setItem('deviceId', deviceId);
+      }
+      return deviceId;
     }
 
     // Simple print function
     function printDocument() {
       window.print();
+    }
+
+    function downloadPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('p', 'mm', 'a4');
+      
+      // PDF styling
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 20;
+      const contentWidth = pageWidth - (2 * margin);
+      let y = margin;
+      
+      // Helper to add new page if needed
+      function checkPageBreak(height) {
+        if (y + height > pageHeight - margin) {
+          doc.addPage();
+          y = margin;
+          return true;
+        }
+        return false;
+      }
+      
+      // Helper to add wrapped text
+      function addText(text, fontSize, isBold = false, color = [0, 0, 0]) {
+        doc.setFontSize(fontSize);
+        doc.setFont('helvetica', isBold ? 'bold' : 'normal');
+        doc.setTextColor(...color);
+        const lines = doc.splitTextToSize(text, contentWidth);
+        const lineHeight = fontSize * 0.5;
+        
+        lines.forEach(line => {
+          checkPageBreak(lineHeight);
+          doc.text(line, margin, y);
+          y += lineHeight;
+        });
+      }
+      
+      // Title page
+      doc.setFillColor(59, 130, 246);
+      doc.rect(0, 0, pageWidth, 60, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(24);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Privacy Policy', pageWidth / 2, 30, { align: 'center' });
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'normal');
+      doc.text('Digital Bay SRL - Smart Stop Assistant', pageWidth / 2, 42, { align: 'center' });
+      doc.text('Last Updated: September 28, 2025', pageWidth / 2, 52, { align: 'center' });
+      
+      y = 75;
+      
+      // Section 1: Introduction
+      addText('1. INTRODUCTION', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('Digital Bay SRL ("we," "our," or "us") operates Smart Stop Assistant. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our service at stopassistant.com.', 11);
+      y += 5;
+      
+      // Section 2: Information We Collect
+      checkPageBreak(20);
+      addText('2. INFORMATION WE COLLECT', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('We collect information that you provide directly to us:', 11);
+      y += 3;
+      addText('• Account Information: Email address, name, password (encrypted)', 10);
+      y += 4;
+      addText('• Route Data: Origins, destinations, search keywords, preferences', 10);
+      y += 4;
+      addText('• Device Information: Browser type, IP address, device identifiers', 10);
+      y += 4;
+      addText('• Usage Data: Features used, trip history, interaction patterns', 10);
+      y += 5;
+      
+      // Section 3: How We Use Your Information
+      checkPageBreak(20);
+      addText('3. HOW WE USE YOUR INFORMATION', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('Digital Bay SRL uses collected information for:', 11);
+      y += 3;
+      addText('• Providing and improving our route planning service', 10);
+      y += 4;
+      addText('• Personalizing your experience and recommendations', 10);
+      y += 4;
+      addText('• Communicating with you about service updates', 10);
+      y += 4;
+      addText('• Analyzing usage patterns to enhance our algorithms', 10);
+      y += 4;
+      addText('• Ensuring security and preventing fraud', 10);
+      y += 5;
+      
+      // Section 4: Information Sharing
+      checkPageBreak(20);
+      addText('4. INFORMATION SHARING', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('We do not sell your personal information. We may share information with:', 11);
+      y += 3;
+      addText('• Service Providers: Google Maps API for routing and place data', 10);
+      y += 4;
+      addText('• Legal Requirements: When required by law or to protect our rights', 10);
+      y += 4;
+      addText('• Business Transfers: In case of merger, acquisition, or asset sale', 10);
+      y += 5;
+      
+      // Section 5: Data Security
+      checkPageBreak(20);
+      addText('5. DATA SECURITY', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('Digital Bay SRL implements industry-standard security measures including encryption, secure authentication (JWT tokens), rate limiting, and regular security audits. However, no method of transmission over the internet is 100% secure.', 11);
+      y += 5;
+      
+      // Section 6: Your Rights
+      checkPageBreak(20);
+      addText('6. YOUR PRIVACY RIGHTS', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('You have the right to:', 11);
+      y += 3;
+      addText('• Access your personal data', 10);
+      y += 4;
+      addText('• Correct inaccurate data', 10);
+      y += 4;
+      addText('• Request deletion of your data', 10);
+      y += 4;
+      addText('• Export your data', 10);
+      y += 4;
+      addText('• Opt-out of communications', 10);
+      y += 5;
+      
+      // Section 7: Data Retention
+      checkPageBreak(20);
+      addText('7. DATA RETENTION', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('We retain your personal data only as long as necessary to provide our services and comply with legal obligations. Account data is deleted within 30 days of account termination.', 11);
+      y += 5;
+      
+      // Section 8: Contact
+      checkPageBreak(20);
+      addText('8. CONTACT INFORMATION', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('For privacy-related inquiries, contact Digital Bay SRL:', 11, true);
+      y += 4;
+      addText('Privacy Inquiries: support@stopassistant.com', 10);
+      y += 4;
+      addText('General Support: support@stopassistant.com', 10);
+      y += 4;
+      addText('Legal Matters: support@stopassistant.com', 10);
+      y += 10;
+      
+      // Footer
+      doc.setFontSize(9);
+      doc.setTextColor(150, 150, 150);
+      doc.text('© 2025 Digital Bay SRL - Smart Stop Assistant. All rights reserved.', pageWidth / 2, pageHeight - 10, { align: 'center' });
+      
+      // Save the PDF
+      doc.save('Digital-Bay-SRL-Privacy-Policy.pdf');
     }
 
     function downloadDocument() {
@@ -842,7 +1255,7 @@
     <div class="badges">
       <span class="badge">🛡️ GDPR Compliant</span>
       <span class="badge">🔒 Secure & Encrypted</span>
-      <span class="badge">📅 Updated Sep 28, 2024</span>
+      <span class="badge">📅 Updated Sep 28, 2025</span>
     </div>
   </div>
   
@@ -852,7 +1265,7 @@
     <div class="footer-badge">
       🛡️ GDPR Compliant & Regularly Updated
     </div>
-    <p class="footer-meta">Last updated: September 28, 2024 | Version 1.0</p>
+    <p class="footer-meta">Last updated: September 28, 2025 | Version 1.0</p>
   </div>
 </body>
 </html>`;
@@ -869,6 +1282,115 @@
       window.URL.revokeObjectURL(url);
     }
 
+    // Handle login/register form submissions
+    document.addEventListener('DOMContentLoaded', function() {
+      const loginForm = document.getElementById('loginForm');
+      const registerForm = document.getElementById('registerForm');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const loginBtn = document.getElementById('loginBtn');
+      const registerBtn = document.getElementById('registerBtn');
+
+      if (loginBtn) {
+        loginBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          showLogin();
+        });
+      }
+
+      if (registerBtn) {
+        registerBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          showRegister();
+        });
+      }
+
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          logout();
+        });
+      }
+
+      if (loginForm) {
+        loginForm.addEventListener('submit', async function(e) {
+          e.preventDefault();
+          
+          const email = document.getElementById('loginEmail').value;
+          const password = document.getElementById('loginPassword').value;
+          const deviceId = getOrCreateDeviceId();
+          
+          try {
+            const response = await fetch('/api/auth/login', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Device-ID': deviceId
+              },
+              body: JSON.stringify({ email, password })
+            });
+            
+            const data = await response.json();
+            
+            if (response.ok) {
+              authToken = data.token;
+              localStorage.setItem('authToken', authToken);
+              currentUser = data.user;
+              updateUserInterface();
+              closeLogin();
+              showNotification('Login successful!', 'success');
+            } else {
+              showNotification(data.error || 'Login failed', 'error');
+            }
+          } catch (error) {
+            showNotification('Network error. Please try again.', 'error');
+          }
+        });
+      }
+
+      if (registerForm) {
+        registerForm.addEventListener('submit', async function(e) {
+          e.preventDefault();
+          
+          const name = document.getElementById('registerName').value;
+          const email = document.getElementById('registerEmail').value;
+          const password = document.getElementById('registerPassword').value;
+          const confirmPassword = document.getElementById('confirmPassword').value;
+          const deviceId = getOrCreateDeviceId();
+          
+          if (password !== confirmPassword) {
+            showNotification('Passwords do not match', 'error');
+            return;
+          }
+          
+          try {
+            const response = await fetch('/api/auth/register', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Device-ID': deviceId
+              },
+              body: JSON.stringify({ name, email, password })
+            });
+            
+            const data = await response.json();
+            
+            if (response.ok) {
+              authToken = data.token;
+              localStorage.setItem('authToken', authToken);
+              currentUser = data.user;
+              updateUserInterface();
+              closeRegister();
+              showNotification('Registration successful!', 'success');
+            } else {
+              showNotification(data.error || 'Registration failed', 'error');
+            }
+          } catch (error) {
+            showNotification('Network error. Please try again.', 'error');
+          }
+        });
+      }
+    });
+
     // Load theme on page load
     window.onload = function() {
       const savedTheme = localStorage.getItem('theme');
@@ -876,6 +1398,14 @@
         document.body.classList.add('dark-theme');
         const icon = document.querySelector('.theme-toggle i');
         icon.className = 'fas fa-sun';
+      }
+      
+      // Initialize user interface
+      updateUserInterface();
+      
+      // Load user data if authenticated
+      if (authToken) {
+        loadUserProfile();
       }
     };
   </script>

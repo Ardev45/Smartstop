@@ -1,0 +1,237 @@
+openapi: 3.0.3
+info:
+  title: SmartStop Backend API
+  version: 1.0.0
+  description: REST API for SmartStop trip planning, authentication, history, and usage.
+servers:
+  - url: https://stopassistant.com
+    description: Production
+  - url: http://localhost:8080
+    description: Local
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    DeviceIdHeader:
+      name: x-device-id
+      in: header
+      required: false
+      schema:
+        type: string
+      description: Stable device identifier used for free tier and rate limiting
+    ApiKeyHeader:
+      name: x-api-key
+      in: header
+      required: false
+      schema:
+        type: string
+      description: API key for premium access
+  schemas:
+    User:
+      type: object
+      properties:
+        _id: { type: string }
+        email: { type: string }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+        preferences:
+          type: object
+          properties:
+            defaultSystem: { type: integer }
+            maxDetourMinutes: { type: integer }
+            preferredKeywords:
+              type: array
+              items: { type: string }
+    AuthRegisterRequest:
+      type: object
+      required: [email, password, name]
+      properties:
+        email: { type: string }
+        password: { type: string, minLength: 6 }
+        name: { type: string }
+    AuthRegisterResponse:
+      type: object
+      properties:
+        message: { type: string }
+        token: { type: string }
+        user:
+          type: object
+          properties:
+            id: { type: string }
+            email: { type: string }
+            name: { type: string }
+    AuthLoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password: { type: string }
+    AuthLoginResponse:
+      type: object
+      properties:
+        message: { type: string }
+        token: { type: string }
+        user: { $ref: '#/components/schemas/User' }
+    SmartStopKeyword:
+      type: object
+      required: [keyword]
+      properties:
+        keyword: { type: string, maxLength: 200 }
+        minRating: { type: number, minimum: 0, maximum: 5 }
+        preference:
+          type: string
+          description: Segment preference for long trips
+          enum: [start, middle, end]
+    SmartStopRequest:
+      type: object
+      required: [origin, destination, keywords]
+      properties:
+        origin: { type: string, maxLength: 200 }
+        destination: { type: string, maxLength: 200 }
+        keywords:
+          type: array
+          items: { $ref: '#/components/schemas/SmartStopKeyword' }
+    Poi:
+      type: object
+      properties:
+        name: { type: string }
+        location:
+          type: object
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+        place_id: { type: string }
+        rating: { type: number }
+        isAtDestination: { type: boolean }
+        detourSeconds: { type: integer }
+    SmartStopResult:
+      type: object
+      properties:
+        stops:
+          type: array
+          items:
+            type: object
+            properties:
+              keyword: { type: string }
+              stop: { $ref: '#/components/schemas/Poi' }
+        orderedStops:
+          type: array
+          items: { type: string }
+          nullable: true
+        totalDetourSeconds: { type: integer }
+        mapsLink: { type: string }
+        system: { type: integer }
+    UsageResponse:
+      type: object
+      properties:
+        type: { type: string }
+        remaining: { type: integer }
+        limit: { type: integer }
+        used: { type: integer }
+        resetTime: { type: string }
+        message: { type: string }
+
+paths:
+  /api/auth/register:
+    post:
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthRegisterRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthRegisterResponse' }
+        '400': { description: Bad Request }
+        '409': { description: Conflict }
+
+  /api/auth/login:
+    post:
+      summary: Login and receive a JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthLoginRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthLoginResponse' }
+        '401': { description: Unauthorized }
+
+  /api/auth/profile:
+    get:
+      summary: Get current user profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: '#/components/schemas/User' }
+        '401': { description: Unauthorized }
+
+  /smart-stop:
+    post:
+      summary: Plan optimal stops for a route
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdHeader'
+        - $ref: '#/components/parameters/ApiKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SmartStopRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SmartStopResult' }
+        '400': { description: Bad Request }
+        '401': { description: Unauthorized (free limit exceeded or missing device id) }
+        '403': { description: Forbidden (subscription limits) }
+        '404': { description: No optimal stops found }
+
+  /history:
+    get:
+      summary: Get trip history (user or device)
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdHeader'
+        - $ref: '#/components/parameters/ApiKeyHeader'
+      responses:
+        '200': { description: OK }
+        '500': { description: Error }
+
+  /usage:
+    get:
+      summary: Get free-tier usage for a device
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdHeader'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageResponse' }
+        '400': { description: Device ID required }
+
+  /healthz:
+    get:
+      summary: Health check
+      responses:
+        '200': { description: OK }
+
+

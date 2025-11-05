@@ -8,12 +8,16 @@ async function getCoordinates(address) {
       params: {
         address,
         key: API_KEY
+      },
+      headers: {
+        'User-Agent': 'SmartStop-Backend/1.0'
       }
     });
 
     const geoData = geoRes.data;
 
     if (geoData.status !== 'OK' || !geoData.results.length) {
+      console.error('Google Geocoding API Response:', JSON.stringify(geoData, null, 2));
       throw new Error(`Geocoding failed for ${address}: ${geoData.status}`);
     }
 
@@ -74,6 +78,13 @@ async function getStopsAlongRoute(originCoords, destinationCoords, keyword, radi
       open_now: place.opening_hours && typeof place.opening_hours.open_now === 'boolean' ? place.opening_hours.open_now : null
     }));
     
+    // Sort by distance from origin to ensure closest stops are evaluated first
+    // This helps find the truly optimal stop even when using prominence ranking
+    places.sort((a, b) => {
+      const distA = getDistanceMeters(lat, lng, a.location.lat, a.location.lng);
+      const distB = getDistanceMeters(lat, lng, b.location.lat, b.location.lng);
+      return distA - distB;
+    });
 
     console.log(`✅ Found ${places.length} place(s) for keyword "${keyword}"`);
 
@@ -82,6 +93,24 @@ async function getStopsAlongRoute(originCoords, destinationCoords, keyword, radi
     console.error('❌ Error fetching places:', error.message);
     return [];
   }
+}
+
+// Helper function for distance calculation (moved from scorer.js to avoid circular dependency)
+function getDistanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371e3; // meters
+  const toRad = x => x * Math.PI / 180;
+
+  const φ1 = toRad(lat1);
+  const φ2 = toRad(lat2);
+  const Δφ = toRad(lat2 - lat1);
+  const Δλ = toRad(lon2 - lon1);
+
+  const a = Math.sin(Δφ/2)**2 +
+            Math.cos(φ1) * Math.cos(φ2) *
+            Math.sin(Δλ/2)**2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+  return R * c;
 }
 
 // Simple in-memory cache for place details

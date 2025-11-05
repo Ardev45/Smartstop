@@ -371,8 +371,9 @@ async function findBestStopsComboRouteConditioned(origin, destination, baseRoute
   }
 
   // Coarse initial filtering per keyword on base polyline
-  const coarseGroups = perKeywordPois.map(group => {
+  const coarseGroups = perKeywordPois.map((group, kwIdx) => {
     if (!Array.isArray(group) || group.length === 0) return [];
+    
     // If group is already small, keep as-is (no coarse pruning)
     if (group.length <= MAX_CAND) return [...group];
 

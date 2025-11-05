@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
   <!-- Header -->
@@ -40,8 +41,39 @@
         </nav>
         
         <div class="header-actions">
-          <button class="theme-toggle" onclick="toggleTheme()">
+          <a href="pricing.html" class="upgrade-cta" style="display: inline-flex;">
+            <span class="upgrade-cta-icon">
+              <i class="fas fa-crown"></i>
+            </span>
+            <span>Upgrade</span>
+          </a>
+          <button class="theme-toggle" id="themeToggle">
             <i class="fas fa-moon"></i>
+          </button>
+          <div class="user-menu">
+            <button class="user-avatar" id="userMenuToggle" onclick="toggleUserMenu()">
+              <i class="fas fa-user-circle"></i>
+            </button>
+            <div class="user-dropdown" id="userDropdown">
+              <div id="userInfo" style="display: none;">
+                <div class="user-info">
+                  <span id="userName"></span>
+                  <span id="userEmail"></span>
+                </div>
+                <hr>
+                <a href="home" onclick="navigateToSection('account')"><i class="fas fa-user"></i> Account</a>
+                <a href="home" onclick="navigateToSection('settings')"><i class="fas fa-cog"></i> Settings</a>
+                <hr>
+                <a href="#logout" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+              </div>
+              <div id="authButtons" style="display: none;">
+                <a href="#login" id="loginBtn"><i class="fas fa-sign-in-alt"></i> Login</a>
+                <a href="#register" id="registerBtn"><i class="fas fa-user-plus"></i> Register</a>
+              </div>
+            </div>
+          </div>
+          <button class="mobile-menu-toggle" id="mobileMenuToggle">
+            <i class="fas fa-bars"></i>
           </button>
         </div>
       </div>
@@ -54,7 +86,7 @@
       <!-- Page Header -->
       <div class="page-header">
         <h1><i class="fas fa-file-contract"></i> Terms and Conditions</h1>
-        <p>Last updated: September 28, 2024</p>
+        <p>Last updated: September 28, 2025</p>
       </div>
       
       <!-- Terms Container -->
@@ -77,7 +109,7 @@
                 </span>
             <span class="badge-simple badge-info">
                   <i class="fas fa-calendar-alt"></i>
-                  Updated Sep 28, 2024
+                  Updated Sep 28, 2025
                 </span>
               </div>
           <div class="hero-actions-simple">
@@ -85,9 +117,9 @@
               <i class="fas fa-print"></i>
               Print Terms
             </button>
-            <button class="btn-simple btn-primary" onclick="downloadDocument()">
-              <i class="fas fa-download"></i>
-              Download Terms
+            <button class="btn-simple btn-primary" onclick="downloadPDF()">
+              <i class="fas fa-file-pdf"></i>
+              Download PDF
             </button>
           </div>
         </div>
@@ -107,7 +139,16 @@
                 </div>
               </div>
               <div class="section-body">
-                <p class="lead">Welcome to Smart Stop Assistant. These Terms and Conditions ("Terms") govern your use of our route planning service operated by Smart Stop Assistant ("we," "our," or "us") at app.stopassistant.com.</p>
+                <p class="lead">Welcome to Smart Stop Assistant. These Terms and Conditions ("Terms") govern your use of our route planning service operated by <strong>Digital Bay SRL</strong> ("we," "our," or "us") at stopassistant.com.</p>
+                <div class="highlight-card">
+                  <div class="highlight-icon">
+                    <i class="fas fa-building"></i>
+                  </div>
+                  <div class="highlight-content">
+                    <h4>Legal Entity</h4>
+                    <p><strong>Digital Bay SRL</strong> is the legal entity providing the Smart Stop Assistant service. All references to "we," "our," or "us" in these terms refer to Digital Bay SRL.</p>
+                  </div>
+                </div>
                 <div class="highlight-card">
                   <div class="highlight-icon">
                     <i class="fas fa-exclamation-triangle"></i>
@@ -223,6 +264,13 @@
                           <span>Data Security</span>
                         </div>
                         <p>Secure data handling and privacy protection</p>
+                      </div>
+                      <div class="service-item">
+                        <div class="service-label">
+                          <i class="fas fa-cloud"></i>
+                          <span>Cloud Integration</span>
+                        </div>
+                        <p>Seamless data synchronization across devices</p>
                       </div>
                     </div>
                   </div>
@@ -488,10 +536,94 @@
             </div>
           </div>
 
-          <div class="privacy-section" id="changes">
+          <div class="privacy-section" id="refund-policy">
             <div class="section-card">
               <div class="section-header">
                 <div class="section-number">07</div>
+                <div class="section-title">
+                  <h2>Refund Policy</h2>
+                  <p class="section-subtitle">Our 14-day money-back guarantee</p>
+                </div>
+                <div class="section-icon">
+                  <i class="fas fa-undo"></i>
+                </div>
+              </div>
+              <div class="section-body">
+                <p class="lead">Digital Bay SRL is committed to your satisfaction. We offer a comprehensive refund policy for all paid subscription plans.</p>
+                <div class="highlight-card">
+                  <div class="highlight-icon">
+                    <i class="fas fa-shield-check"></i>
+                  </div>
+                  <div class="highlight-content">
+                    <h4>14-Day Money-Back Guarantee</h4>
+                    <p>All paid subscriptions (Basic and Full plans) include a 14-day money-back guarantee from the date of purchase. If you are not satisfied with our service for any reason, you may request a full refund within 14 days.</p>
+                  </div>
+                </div>
+                <div class="termination-grid">
+                  <div class="termination-card">
+                    <div class="termination-icon">
+                      <i class="fas fa-calendar-check"></i>
+                    </div>
+                    <div class="termination-content">
+                      <h4>Refund Window</h4>
+                      <p>Request refunds within 14 days of subscription purchase or renewal</p>
+                    </div>
+                  </div>
+                  <div class="termination-card">
+                    <div class="termination-icon">
+                      <i class="fas fa-envelope"></i>
+                    </div>
+                    <div class="termination-content">
+                      <h4>How to Request</h4>
+                      <p>Email billing@stopassistant.com with your account details and reason</p>
+                    </div>
+                  </div>
+                  <div class="termination-card">
+                    <div class="termination-icon">
+                      <i class="fas fa-clock"></i>
+                    </div>
+                    <div class="termination-content">
+                      <h4>Processing Time</h4>
+                      <p>Refunds are processed within 5-7 business days to original payment method</p>
+                    </div>
+                  </div>
+                  <div class="termination-card">
+                    <div class="termination-icon">
+                      <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="termination-content">
+                      <h4>No Questions Asked</h4>
+                      <p>We honor all refund requests within the 14-day window without requiring detailed justification</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="termination-notice">
+                  <h4>Refund Process:</h4>
+                  <ul>
+                    <li><strong>Step 1:</strong> Contact billing@stopassistant.com within 14 days of purchase</li>
+                    <li><strong>Step 2:</strong> Provide your account email and subscription details</li>
+                    <li><strong>Step 3:</strong> We will confirm your refund request within 24 hours</li>
+                    <li><strong>Step 4:</strong> Refund will be issued to your original payment method within 5-7 business days</li>
+                    <li><strong>Step 5:</strong> Your subscription will be cancelled and access will end immediately upon refund processing</li>
+                  </ul>
+                </div>
+                <div class="disclaimer-card">
+                  <div class="disclaimer-icon">
+                    <i class="fas fa-info-circle"></i>
+                  </div>
+                  <div class="disclaimer-content">
+                    <h4>Important Notes</h4>
+                    <p><strong>The 14-day refund policy applies to new subscriptions and renewals. After the 14-day window, refunds are not available, but you may cancel your subscription at any time to prevent future charges. The Free plan does not require refunds as it is provided at no cost.</strong></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="privacy-section" id="changes">
+            <div class="section-card">
+              <div class="section-header">
+                <div class="section-number">08</div>
                 <div class="section-title">
                   <h2>Changes to Terms</h2>
                   <p class="section-subtitle">How we update these terms</p>
@@ -543,7 +675,7 @@
                 <div class="changes-notice">
                   <h4>Version History:</h4>
                   <ul>
-                    <li><strong>Version 1.0</strong> - September 28, 2024 - Initial terms</li>
+                    <li><strong>Version 1.0</strong> - September 28, 2025 - Initial terms</li>
                   </ul>
                 </div>
               </div>
@@ -553,7 +685,7 @@
           <div class="privacy-section" id="contact">
             <div class="section-card">
               <div class="section-header">
-                <div class="section-number">08</div>
+                <div class="section-number">09</div>
                 <div class="section-title">
                   <h2>Contact Information</h2>
                   <p class="section-subtitle">How to reach us</p>
@@ -563,7 +695,7 @@
                 </div>
               </div>
               <div class="section-body">
-                <p class="lead">If you have questions about these Terms and Conditions, please contact us:</p>
+                <p class="lead">If you have questions about these Terms and Conditions, please contact <strong>Digital Bay SRL</strong>:</p>
                 <div class="contact-grid">
                   <div class="contact-card">
                     <div class="contact-icon">
@@ -613,7 +745,7 @@
               <i class="fas fa-balance-scale"></i>
               <span>Legally Compliant & Regularly Updated</span>
           </div>
-          <p class="footer-meta-simple">Last updated: September 28, 2024 | Version 1.0</p>
+          <p class="footer-meta-simple">Last updated: September 28, 2025 | Version 1.0</p>
         </div>
       </div>
     </div>
@@ -635,7 +767,7 @@
           <h4>Product</h4>
           <ul>
             <li><a href="features">Features</a></li>
-            <li><a href="home#pricing">Pricing</a></li>
+            <li><a href="pricing">Pricing</a></li>
             <li><a href="home#api">API</a></li>
           </ul>
         </div>
@@ -657,10 +789,24 @@
             <li><a href="terms">Terms</a></li>
           </ul>
         </div>
+        
+        <div class="footer-section" style="display: block;">
+          <h4>Get More</h4>
+          <p style="margin-bottom: 1rem; font-size: 0.875rem; color: var(--text-secondary);">
+            Unlock more trips and advanced features
+          </p>
+          <a href="pricing.html" class="upgrade-cta">
+            <span class="upgrade-cta-icon">
+              <i class="fas fa-crown"></i>
+            </span>
+            <span>View Plans</span>
+            <i class="fas fa-arrow-right"></i>
+          </a>
+        </div>
       </div>
       
       <div class="footer-bottom">
-        <p>&copy; 2024 Smart Stop Assistant. All rights reserved.</p>
+        <p>&copy; 2025 Smart Stop Assistant. All rights reserved.</p>
         <div class="social-links">
           <a href="#"><i class="fab fa-twitter"></i></a>
           <a href="#"><i class="fab fa-facebook"></i></a>
@@ -669,6 +815,66 @@
       </div>
     </div>
   </footer>
+
+  <!-- Login Modal -->
+  <div id="loginModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Sign In</h2>
+        <button class="modal-close" onclick="closeLogin()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="loginForm">
+          <div class="form-group">
+            <label for="loginEmail">Email</label>
+            <input type="email" id="loginEmail" required>
+          </div>
+          <div class="form-group">
+            <label for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" required>
+          </div>
+          <button type="submit" class="btn btn-primary">Sign In</button>
+        </form>
+        <p class="auth-switch">
+          Don't have an account? <a href="#" onclick="switchToRegister()">Sign up here</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Register Modal -->
+  <div id="registerModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Create Account</h2>
+        <button class="modal-close" onclick="closeRegister()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="registerForm">
+          <div class="form-group">
+            <label for="registerName">Full Name</label>
+            <input type="text" id="registerName" required>
+          </div>
+          <div class="form-group">
+            <label for="registerEmail">Email</label>
+            <input type="email" id="registerEmail" required>
+          </div>
+          <div class="form-group">
+            <label for="registerPassword">Password</label>
+            <input type="password" id="registerPassword" required>
+          </div>
+          <div class="form-group">
+            <label for="confirmPassword">Confirm Password</label>
+            <input type="password" id="confirmPassword" required>
+          </div>
+          <button type="submit" class="btn btn-primary">Create Account</button>
+        </form>
+        <p class="auth-switch">
+          Already have an account? <a href="#" onclick="switchToLogin()">Sign in here</a>
+        </p>
+      </div>
+    </div>
+  </div>
 
   <!-- Scripts -->
   <script>
@@ -684,15 +890,336 @@
 
     // Navigate to specific section in main app
     function navigateToSection(section) {
-      // Store the target section in localStorage
       localStorage.setItem('targetSection', section);
-      // Navigate to home page
       window.location.href = 'home';
+    }
+
+    // Toggle user menu
+    function toggleUserMenu() {
+      const dropdown = document.getElementById('userDropdown');
+      if (dropdown) {
+        dropdown.classList.toggle('show');
+      }
+    }
+
+    // Close user menu when clicking outside
+    document.addEventListener('click', function(event) {
+      const userMenu = document.querySelector('.user-menu');
+      const dropdown = document.getElementById('userDropdown');
+      
+      if (userMenu && dropdown && !userMenu.contains(event.target)) {
+        dropdown.classList.remove('show');
+      }
+    });
+
+    // Authentication state management
+    let authToken = localStorage.getItem('authToken');
+    let currentUser = null;
+
+    // Load user profile if authenticated
+    async function loadUserProfile() {
+      if (!authToken) return;
+      
+      try {
+        const response = await fetch('/api/user/profile', {
+          headers: {
+            'Authorization': `Bearer ${authToken}`
+          }
+        });
+        
+        if (response.ok) {
+          currentUser = await response.json();
+          updateUserInterface();
+        } else {
+          localStorage.removeItem('authToken');
+          authToken = null;
+        }
+      } catch (error) {
+        console.error('Error loading user profile:', error);
+      }
+    }
+
+    // Update user interface based on auth state
+    function updateUserInterface() {
+      const userInfo = document.getElementById('userInfo');
+      const authButtons = document.getElementById('authButtons');
+      const userName = document.getElementById('userName');
+      const userEmail = document.getElementById('userEmail');
+      
+      if (currentUser && userInfo && authButtons) {
+        userInfo.style.display = 'block';
+        authButtons.style.display = 'none';
+        
+        if (userName) userName.textContent = currentUser.name || 'User';
+        if (userEmail) userEmail.textContent = currentUser.email || '';
+      } else if (userInfo && authButtons) {
+        userInfo.style.display = 'none';
+        authButtons.style.display = 'block';
+      }
+    }
+
+    // Logout function
+    function logout() {
+      localStorage.removeItem('authToken');
+      authToken = null;
+      currentUser = null;
+      updateUserInterface();
+      showNotification('Logged out successfully', 'success');
+    }
+
+    // Notification function
+    function showNotification(message, type = 'info') {
+      const notification = document.createElement('div');
+      notification.className = `notification notification-${type}`;
+      notification.innerHTML = `
+        <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+        <span>${message}</span>
+      `;
+      
+      document.body.appendChild(notification);
+      setTimeout(() => notification.classList.add('show'), 100);
+      
+      setTimeout(() => {
+        notification.classList.remove('show');
+        setTimeout(() => notification.remove(), 300);
+      }, 3000);
+    }
+
+    // Modal functions (copied from main page)
+    function showLogin() {
+      const modal = document.getElementById('loginModal');
+      if (modal) {
+        modal.classList.add('show');
+        modal.style.display = 'flex';
+      }
+    }
+
+    function closeLogin() {
+      const modal = document.getElementById('loginModal');
+      if (modal) {
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+      }
+      document.getElementById('loginForm').reset();
+    }
+
+    function showRegister() {
+      const modal = document.getElementById('registerModal');
+      if (modal) {
+        modal.classList.add('show');
+        modal.style.display = 'flex';
+      }
+    }
+
+    function closeRegister() {
+      const modal = document.getElementById('registerModal');
+      if (modal) {
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+      }
+      document.getElementById('registerForm').reset();
+    }
+
+    function switchToRegister() {
+      closeLogin();
+      showRegister();
+    }
+
+    function switchToLogin() {
+      closeRegister();
+      showLogin();
+    }
+
+    // Get or create device ID
+    function getOrCreateDeviceId() {
+      let deviceId = localStorage.getItem('deviceId');
+      if (!deviceId) {
+        deviceId = 'web_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
+        localStorage.setItem('deviceId', deviceId);
+      }
+      return deviceId;
     }
 
     // Simple print function
     function printDocument() {
       window.print();
+    }
+
+    function downloadPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('p', 'mm', 'a4');
+      
+      // PDF styling
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 20;
+      const contentWidth = pageWidth - (2 * margin);
+      let y = margin;
+      
+      // Helper to add new page if needed
+      function checkPageBreak(height) {
+        if (y + height > pageHeight - margin) {
+          doc.addPage();
+          y = margin;
+          return true;
+        }
+        return false;
+      }
+      
+      // Helper to add wrapped text
+      function addText(text, fontSize, isBold = false, color = [0, 0, 0]) {
+        doc.setFontSize(fontSize);
+        doc.setFont('helvetica', isBold ? 'bold' : 'normal');
+        doc.setTextColor(...color);
+        const lines = doc.splitTextToSize(text, contentWidth);
+        const lineHeight = fontSize * 0.5;
+        
+        lines.forEach(line => {
+          checkPageBreak(lineHeight);
+          doc.text(line, margin, y);
+          y += lineHeight;
+        });
+      }
+      
+      // Title page
+      doc.setFillColor(59, 130, 246);
+      doc.rect(0, 0, pageWidth, 60, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(24);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Terms and Conditions', pageWidth / 2, 30, { align: 'center' });
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'normal');
+      doc.text('Digital Bay SRL - Smart Stop Assistant', pageWidth / 2, 42, { align: 'center' });
+      doc.text('Last Updated: September 28, 2025', pageWidth / 2, 52, { align: 'center' });
+      
+      y = 75;
+      
+      // Section 1: Acceptance of Terms
+      addText('1. ACCEPTANCE OF TERMS', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('Welcome to Smart Stop Assistant. These Terms and Conditions govern your use of our route planning service operated by Digital Bay SRL at stopassistant.com.', 11);
+      y += 3;
+      addText('Legal Entity: Digital Bay SRL is the legal entity providing the Smart Stop Assistant service. All references to "we," "our," or "us" in these terms refer to Digital Bay SRL.', 10, false, [100, 100, 100]);
+      y += 5;
+      
+      // Section 2: Service Description
+      checkPageBreak(20);
+      addText('2. SERVICE DESCRIPTION', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('Smart Stop Assistant is a web-based route planning service that helps users find optimal stops along their journey using advanced algorithms and third-party mapping services.', 11);
+      y += 5;
+      
+      // Section 3: User Responsibilities
+      checkPageBreak(20);
+      addText('3. USER RESPONSIBILITIES', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('As a user of our service, you agree to:', 11);
+      y += 3;
+      addText('• Provide accurate and truthful information', 10);
+      y += 4;
+      addText('• Maintain the confidentiality of your account credentials', 10);
+      y += 4;
+      addText('• Not use the service for illegal activities', 10);
+      y += 4;
+      addText('• Follow all applicable laws and regulations', 10);
+      y += 5;
+      
+      // Section 4: Service Limitations
+      checkPageBreak(20);
+      addText('4. SERVICE LIMITATIONS AND DISCLAIMERS', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('Smart Stop Assistant is provided "as is" without warranties of any kind. We are not responsible for any decisions made based on our route suggestions. Important limitations:', 11);
+      y += 3;
+      addText('• Route suggestions are based on available data and may not reflect real-time conditions', 10);
+      y += 4;
+      addText('• Traffic, road closures, and business hours may change without notice', 10);
+      y += 4;
+      addText('• Service requires internet connection and may be unavailable during outages', 10);
+      y += 4;
+      addText('• We may temporarily suspend service for maintenance or updates', 10);
+      y += 5;
+      
+      // Section 5: Limitation of Liability
+      checkPageBreak(20);
+      addText('5. LIMITATION OF LIABILITY', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('To the maximum extent permitted by law, Digital Bay SRL\'s liability is limited as follows:', 11);
+      y += 3;
+      addText('• We are not liable for indirect, incidental, or consequential damages', 10);
+      y += 4;
+      addText('• Our total liability is limited to the amount you paid for the service', 10);
+      y += 4;
+      addText('• You are responsible for all travel decisions and their consequences', 10);
+      y += 4;
+      addText('• We are not responsible for third-party mapping or data services', 10);
+      y += 5;
+      
+      // Section 6: Account Termination
+      checkPageBreak(20);
+      addText('6. ACCOUNT TERMINATION', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('Either you or Digital Bay SRL may terminate your account under certain circumstances:', 11);
+      y += 3;
+      addText('• You may cancel your account at any time through your account settings', 10);
+      y += 4;
+      addText('• We may suspend or terminate accounts that violate these terms', 10);
+      y += 4;
+      addText('• Accounts inactive for 12+ months may be automatically terminated', 10);
+      y += 4;
+      addText('• Account data will be deleted within 30 days of termination', 10);
+      y += 5;
+      
+      // Section 7: Refund Policy
+      checkPageBreak(30);
+      addText('7. REFUND POLICY', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('14-Day Money-Back Guarantee:', 12, true);
+      y += 4;
+      addText('Digital Bay SRL offers a comprehensive refund policy for all paid subscription plans. All paid subscriptions (Basic and Full plans) include a 14-day money-back guarantee from the date of purchase.', 11);
+      y += 5;
+      addText('Refund Process:', 11, true);
+      y += 3;
+      addText('• Request refunds within 14 days of subscription purchase or renewal', 10);
+      y += 4;
+      addText('• Email billing@stopassistant.com with your account details', 10);
+      y += 4;
+      addText('• Refunds are processed within 5-7 business days to original payment method', 10);
+      y += 4;
+      addText('• We honor all refund requests within the 14-day window', 10);
+      y += 4;
+      addText('• After 14 days, refunds are not available, but you may cancel at any time', 10);
+      y += 5;
+      
+      // Section 8: Changes to Terms
+      checkPageBreak(20);
+      addText('8. CHANGES TO TERMS', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('Digital Bay SRL reserves the right to modify these Terms at any time. We will notify users of significant changes through email, in-app messages, or website announcements. Changes become effective 30 days after notification.', 11);
+      y += 5;
+      
+      // Section 9: Contact Information
+      checkPageBreak(20);
+      addText('9. CONTACT INFORMATION', 16, true, [59, 130, 246]);
+      y += 5;
+      addText('Digital Bay SRL Contact Details:', 11, true);
+      y += 4;
+      addText('General Inquiries: support@stopassistant.com', 10);
+      y += 4;
+      addText('Legal Matters: legal@stopassistant.com', 10);
+      y += 4;
+      addText('Billing Support: billing@stopassistant.com', 10);
+      y += 4;
+      addText('Response Time: Within 48 hours during business days', 10);
+      y += 10;
+      
+      // Footer
+      doc.setFontSize(9);
+      doc.setTextColor(150, 150, 150);
+      doc.text('© 2025 Digital Bay SRL - Smart Stop Assistant. All rights reserved.', pageWidth / 2, pageHeight - 10, { align: 'center' });
+      
+      // Save the PDF
+      doc.save('Digital-Bay-SRL-Terms-and-Conditions.pdf');
     }
 
     function downloadDocument() {
@@ -986,7 +1513,7 @@
     <div class="badges">
       <span class="badge">⚖️ Legally Compliant</span>
       <span class="badge">🛡️ User Protection</span>
-      <span class="badge">📅 Updated Sep 28, 2024</span>
+      <span class="badge">📅 Updated Sep 28, 2025</span>
     </div>
   </div>
   
@@ -996,7 +1523,7 @@
     <div class="footer-badge">
       ⚖️ Legally Compliant & Regularly Updated
     </div>
-    <p class="footer-meta">Last updated: September 28, 2024 | Version 1.0</p>
+    <p class="footer-meta">Last updated: September 28, 2025 | Version 1.0</p>
   </div>
 </body>
 </html>`;
@@ -1014,12 +1541,129 @@
     }
 
     // Load theme on page load
+    // Handle login/register form submissions
+    document.addEventListener('DOMContentLoaded', function() {
+      const loginForm = document.getElementById('loginForm');
+      const registerForm = document.getElementById('registerForm');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const loginBtn = document.getElementById('loginBtn');
+      const registerBtn = document.getElementById('registerBtn');
+
+      if (loginBtn) {
+        loginBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          showLogin();
+        });
+      }
+
+      if (registerBtn) {
+        registerBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          showRegister();
+        });
+      }
+
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          logout();
+        });
+      }
+
+      if (loginForm) {
+        loginForm.addEventListener('submit', async function(e) {
+          e.preventDefault();
+          
+          const email = document.getElementById('loginEmail').value;
+          const password = document.getElementById('loginPassword').value;
+          const deviceId = getOrCreateDeviceId();
+          
+          try {
+            const response = await fetch('/api/auth/login', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Device-ID': deviceId
+              },
+              body: JSON.stringify({ email, password })
+            });
+            
+            const data = await response.json();
+            
+            if (response.ok) {
+              authToken = data.token;
+              localStorage.setItem('authToken', authToken);
+              currentUser = data.user;
+              updateUserInterface();
+              closeLogin();
+              showNotification('Login successful!', 'success');
+            } else {
+              showNotification(data.error || 'Login failed', 'error');
+            }
+          } catch (error) {
+            showNotification('Network error. Please try again.', 'error');
+          }
+        });
+      }
+
+      if (registerForm) {
+        registerForm.addEventListener('submit', async function(e) {
+          e.preventDefault();
+          
+          const name = document.getElementById('registerName').value;
+          const email = document.getElementById('registerEmail').value;
+          const password = document.getElementById('registerPassword').value;
+          const confirmPassword = document.getElementById('confirmPassword').value;
+          const deviceId = getOrCreateDeviceId();
+          
+          if (password !== confirmPassword) {
+            showNotification('Passwords do not match', 'error');
+            return;
+          }
+          
+          try {
+            const response = await fetch('/api/auth/register', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Device-ID': deviceId
+              },
+              body: JSON.stringify({ name, email, password })
+            });
+            
+            const data = await response.json();
+            
+            if (response.ok) {
+              authToken = data.token;
+              localStorage.setItem('authToken', authToken);
+              currentUser = data.user;
+              updateUserInterface();
+              closeRegister();
+              showNotification('Registration successful!', 'success');
+            } else {
+              showNotification(data.error || 'Registration failed', 'error');
+            }
+          } catch (error) {
+            showNotification('Network error. Please try again.', 'error');
+          }
+        });
+      }
+    });
+
     window.onload = function() {
       const savedTheme = localStorage.getItem('theme');
       if (savedTheme === 'dark') {
         document.body.classList.add('dark-theme');
         const icon = document.querySelector('.theme-toggle i');
         icon.className = 'fas fa-sun';
+      }
+      
+      // Initialize user interface
+      updateUserInterface();
+      
+      // Load user data if authenticated
+      if (authToken) {
+        loadUserProfile();
       }
     };
   </script>

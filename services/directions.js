@@ -11,13 +11,22 @@ async function getRoute(origin, destination) {
       params: {
         origin,
         destination,
-        key: API_KEY
+        key: API_KEY,
+        // Ensure consistent routing parameters
+        mode: 'driving',
+        avoid: '',
+        traffic_model: 'best_guess',
+        departure_time: 'now'
+      },
+      headers: {
+        'User-Agent': 'SmartStop-Backend/1.0'
       }
     });
 
     const data = response.data;
 
     if (data.status !== 'OK') {
+      console.error('Google Directions API Response:', JSON.stringify(data, null, 2));
       throw new Error(`Google Directions error: ${data.status}`);
     }
 

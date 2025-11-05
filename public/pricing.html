@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pricing - Smart Stop</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="styles/styles.css">
+  <!-- Paddle.js SDK -->
+  <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+  
+  <!-- Paddle Configuration -->
+  <script>
+    window.PADDLE_CLIENT_TOKEN = "live_f074e5bcccf9285568520048d4e";
+    window.loggedInEmail = "";
+    window.PRICE_BASIC = "pri_01k86ws324fsggp7ptwfb1hjy6";
+    window.PRICE_FULL = "pri_01k86wzcy8jy2qc9qabardwx7m";
+  </script>
+  <script src="/scripts/paddle.js"></script>
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="container">
+      <div class="header-content">
+        <a href="home" class="logo">
+          <i class="fas fa-route"></i>
+          <span>Smart Stop</span>
+        </a>
+        
+        <nav class="nav">
+          <a href="home" class="nav-link">
+            <i class="fas fa-home"></i>
+            <span>Home</span>
+          </a>
+          <a href="home" class="nav-link" onclick="navigateToSection('history')">
+            <i class="fas fa-history"></i>
+            <span>History</span>
+          </a>
+          <a href="home" class="nav-link" onclick="navigateToSection('account')">
+            <i class="fas fa-user"></i>
+            <span>Account</span>
+          </a>
+          <a href="home" class="nav-link" onclick="navigateToSection('settings')">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+          </a>
+        </nav>
+        
+        <div class="header-actions">
+          <a href="pricing.html" class="upgrade-cta" id="headerUpgradeCTA" style="display: none;">
+            <span class="upgrade-cta-icon">
+              <i class="fas fa-crown"></i>
+            </span>
+            <span>Upgrade</span>
+          </a>
+          <button class="theme-toggle" onclick="toggleTheme()">
+            <i class="fas fa-moon"></i>
+          </button>
+          <div class="user-menu">
+            <button class="user-avatar" onclick="toggleUserMenu()">
+              <i class="fas fa-user-circle"></i>
+            </button>
+            <div class="user-dropdown" id="userDropdown">
+              <div id="userInfo" style="display: none;">
+                <div class="user-info">
+                  <div class="user-avatar-large">
+                    <i class="fas fa-user"></i>
+                  </div>
+                  <div class="user-details">
+                    <div class="user-name">User</div>
+                    <div class="user-email">user@example.com</div>
+                    <span class="subscription-badge free" id="userTierBadge">Free</span>
+                  </div>
+                </div>
+                <div class="user-actions">
+                  <a href="home" onclick="navigateToSection('account')"><i class="fas fa-user"></i> Account</a>
+                  <a href="home" onclick="navigateToSection('settings')"><i class="fas fa-cog"></i> Settings</a>
+                  <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                </div>
+              </div>
+              <div id="guestInfo">
+                <a href="#" id="loginBtn"><i class="fas fa-sign-in-alt"></i> Login</a>
+                <a href="#" id="registerBtn"><i class="fas fa-user-plus"></i> Register</a>
+              </div>
+            </div>
+          </div>
+          <button class="mobile-menu-toggle" id="mobileMenuToggle">
+            <i class="fas fa-bars"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main">
+    <div class="container">
+      <!-- Pricing Hero Section -->
+      <section class="pricing-hero">
+        <div class="hero-content">
+          <h1>Choose Your Perfect Plan</h1>
+        </div>
+      </section>
+
+      <!-- Pricing Cards -->
+      <section class="pricing-section">
+        <div class="pricing-grid">
+          <!-- Free Plan -->
+          <div class="pricing-card free-plan">
+            <div class="plan-header">
+              <h3>Free</h3>
+              <div class="plan-price">
+                <span class="price-amount">€0</span>
+                <span class="price-period">/month</span>
+              </div>
+              <p class="plan-description">Perfect for trying out Smart Stop</p>
+              
+              <div class="plan-actions">
+                <button class="btn btn-primary btn-full-width" onclick="selectPlan('free')">
+                  Get Started Free
+                </button>
+              </div>
+            </div>
+            
+            <div class="plan-features">
+              <div class="feature-list">
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>5 requests per month</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>2 max destinations per trip</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>1 included stop per trip</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Customer Support</span>
+                </div>
+                <div class="feature-item disabled">
+                  <i class="fas fa-times"></i>
+                  <span>No advanced filters</span>
+                </div>
+                <div class="feature-item disabled">
+                  <i class="fas fa-times"></i>
+                  <span>No trip history</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Basic Plan -->
+          <div class="pricing-card basic-plan">
+            <div class="plan-badge basic-badge">
+              <i class="fas fa-star"></i>
+              <span>Popular</span>
+            </div>
+            <div class="plan-header">
+              <h3>Basic</h3>
+              <div class="plan-price">
+                <span class="price-amount">€2.99</span>
+                <span class="price-period">/month</span>
+              </div>
+              <p class="plan-description">For regular travelers</p>
+              
+              <div class="plan-actions">
+                <button class="btn btn-primary btn-full-width" onclick="handlePlanSelection('basic')">
+                  Select
+                </button>
+              </div>
+            </div>
+            
+            <div class="plan-features">
+              <div class="feature-list">
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>50 requests per month</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Up to 3 stops per trip segment</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Up to 5 destinations per trip</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Trip history included</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Analytics included</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Advanced filters included</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Premium support included</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Full Plan -->
+          <div class="pricing-card full-plan">
+            <div class="plan-badge full-badge">
+              <i class="fas fa-crown"></i>
+              <span>Pro</span>
+            </div>
+            <div class="plan-header">
+              <h3>Full</h3>
+              <div class="plan-price">
+                <span class="price-amount">€7.99</span>
+                <span class="price-period">/month</span>
+              </div>
+              <p class="plan-description">For power users</p>
+              
+              <div class="plan-actions">
+                <button class="btn btn-primary btn-full-width" onclick="handlePlanSelection('full')">
+                  Select
+                </button>
+              </div>
+            </div>
+            
+            <div class="plan-features">
+              <div class="feature-list">
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>700 requests per month</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Unlimited stops per trip segment</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Unlimited destinations per trip</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Trip history included</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Analytics included</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Premium support included</span>
+                </div>
+                <div class="feature-item">
+                  <i class="fas fa-check"></i>
+                  <span>Priority processing</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ Section -->
+      <section class="faq-section">
+        <div class="section-header">
+          <h2>Frequently Asked Questions</h2>
+          <p>Everything you need to know about our pricing and plans</p>
+        </div>
+        
+        <div class="faq-grid">
+          <div class="faq-item">
+            <div class="faq-question">
+              <h4>What happens if I exceed my monthly request limit?</h4>
+              <i class="fas fa-chevron-down"></i>
+            </div>
+            <div class="faq-answer">
+              <p>If you exceed your monthly request limit, you'll be notified and can either wait until next month or upgrade to a higher plan. We'll never charge you extra without your consent.</p>
+            </div>
+          </div>
+          
+          <div class="faq-item">
+            <div class="faq-question">
+              <h4>Can I change my plan anytime?</h4>
+              <i class="fas fa-chevron-down"></i>
+            </div>
+            <div class="faq-answer">
+              <p>Yes! You can upgrade or downgrade your plan at any time. Changes take effect immediately, and we'll prorate any billing differences.</p>
+            </div>
+          </div>
+          
+          <div class="faq-item">
+            <div class="faq-question">
+              <h4>What payment methods do you accept?</h4>
+              <i class="fas fa-chevron-down"></i>
+            </div>
+            <div class="faq-answer">
+              <p>We accept all major credit cards (Visa, MasterCard, American Express) and PayPal. All prices include applicable taxes.</p>
+            </div>
+          </div>
+          
+          <div class="faq-item">
+            <div class="faq-question">
+              <h4>Is there a free trial for paid plans?</h4>
+              <i class="fas fa-chevron-down"></i>
+            </div>
+            <div class="faq-answer">
+              <p>Yes! All paid plans come with a 14-day free trial. You can cancel anytime during the trial period without being charged.</p>
+            </div>
+          </div>
+          
+          <div class="faq-item">
+            <div class="faq-question">
+              <h4>What's included in premium support?</h4>
+              <i class="fas fa-chevron-down"></i>
+            </div>
+            <div class="faq-answer">
+              <p>Premium support includes priority email support with faster response times, phone support for urgent issues, and dedicated account management for Full plan users.</p>
+            </div>
+          </div>
+          
+          <div class="faq-item">
+            <div class="faq-question">
+              <h4>Do you offer refunds?</h4>
+              <i class="fas fa-chevron-down"></i>
+            </div>
+            <div class="faq-answer">
+              <p>Yes, we offer a 14-day money-back guarantee for all paid plans. If you're not satisfied, contact us for a full refund.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CTA Section -->
+      <section class="cta-section">
+        <div class="cta-content">
+          <h2>Ready to Optimize Your Routes?</h2>
+          <p>Join thousands of users who save time and money with Smart Stop</p>
+          <div class="cta-actions">
+            <a href="home" class="btn btn-primary btn-large">
+              <i class="fas fa-route"></i>
+              Start Planning Routes
+            </a>
+            <a href="features" class="btn btn-outline btn-large">
+              <i class="fas fa-info-circle"></i>
+              Learn More
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Login Modal -->
+  <div id="loginModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Sign In</h2>
+        <button class="modal-close" onclick="closeLogin()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="loginForm">
+          <div class="form-group">
+            <label for="loginEmail">Email</label>
+            <input type="email" id="loginEmail" required>
+          </div>
+          <div class="form-group">
+            <label for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" required>
+          </div>
+          <button type="submit" class="btn btn-primary">Sign In</button>
+        </form>
+        <p class="auth-switch">
+          Don't have an account? <a href="#" onclick="switchToRegister()">Sign up here</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Register Modal -->
+  <div id="registerModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Create Account</h2>
+        <button class="modal-close" onclick="closeRegister()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="registerForm">
+          <div class="form-group">
+            <label for="registerName">Full Name</label>
+            <input type="text" id="registerName" required>
+          </div>
+          <div class="form-group">
+            <label for="registerEmail">Email</label>
+            <input type="email" id="registerEmail" required>
+          </div>
+          <div class="form-group">
+            <label for="registerPassword">Password</label>
+            <input type="password" id="registerPassword" required>
+          </div>
+          <div class="form-group">
+            <label for="confirmPassword">Confirm Password</label>
+            <input type="password" id="confirmPassword" required>
+          </div>
+          <button type="submit" class="btn btn-primary">Create Account</button>
+        </form>
+        <p class="auth-switch">
+          Already have an account? <a href="#" onclick="switchToLogin()">Sign in here</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-section">
+          <div class="footer-logo">
+            <i class="fas fa-route"></i>
+            <span>Smart Stop</span>
+          </div>
+          <p>Intelligent route planning powered by advanced algorithms</p>
+        </div>
+        
+        <div class="footer-section">
+          <h4>Product</h4>
+          <ul>
+            <li><a href="features">Features</a></li>
+            <li><a href="pricing">Pricing</a></li>
+            <li><a href="#api">API</a></li>
+          </ul>
+        </div>
+        
+        <div class="footer-section">
+          <h4>Support</h4>
+          <ul>
+            <li><a href="#help">Help Center</a></li>
+            <li><a href="#contact">Contact Us</a></li>
+            <li><a href="#status">Status</a></li>
+          </ul>
+        </div>
+        
+        <div class="footer-section">
+          <h4>Company</h4>
+          <ul>
+            <li><a href="about">About</a></li>
+            <li><a href="privacy">Privacy</a></li>
+            <li><a href="terms">Terms</a></li>
+          </ul>
+        </div>
+        
+        <div class="footer-section" style="display: block;">
+          <h4>Get More</h4>
+          <p style="margin-bottom: 1rem; font-size: 0.875rem; color: var(--text-secondary);">
+            Unlock more trips and advanced features
+          </p>
+          <a href="pricing.html" class="upgrade-cta">
+            <span class="upgrade-cta-icon">
+              <i class="fas fa-crown"></i>
+            </span>
+            <span>View Plans</span>
+            <i class="fas fa-arrow-right"></i>
+          </a>
+        </div>
+      </div>
+      
+      <div class="footer-bottom">
+        <p>&copy; 2025 Smart Stop Assistant. All rights reserved.</p>
+        <div class="social-links">
+          <a href="#"><i class="fab fa-twitter"></i></a>
+          <a href="#"><i class="fab fa-facebook"></i></a>
+          <a href="#"><i class="fab fa-linkedin"></i></a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script>
+    // JavaScript is working
+    
+    // Add error handler to catch any JavaScript errors
+    window.addEventListener('error', function(e) {
+      console.error('❌ JavaScript Error:', e.error);
+      alert('JavaScript Error: ' + e.error.message);
+    });
+    
+    // Define selectPlan function
+    window.selectPlan = function(plan) {
+      // Get current auth state
+      const authToken = localStorage.getItem('authToken');
+      const currentUser = localStorage.getItem('currentUser');
+      
+      // Check if user is logged in
+      if (!authToken || !currentUser) {
+        // Redirect to signup page with plan parameter
+        window.location.href = `signup.html?plan=${plan}`;
+        return;
+      }
+      
+      // User is logged in
+      if (plan === 'free') {
+        showNotification('You are already on the Free plan!', 'info');
+        return;
+      }
+      
+      // Redirect to signup page step 2 for logged-in users
+      window.location.href = `signup.html?plan=${plan}&step=2`;
+    };
+    
+    // Theme toggle
+    function toggleTheme() {
+      document.body.classList.toggle('dark-theme');
+      const isDark = document.body.classList.contains('dark-theme');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      
+      const icon = document.querySelector('.theme-toggle i');
+      icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+    }
+
+    // Navigate to specific section in main app
+    function navigateToSection(section) {
+      localStorage.setItem('targetSection', section);
+      window.location.href = 'home';
+    }
+
+    // Toggle user menu
+    function toggleUserMenu() {
+      const dropdown = document.getElementById('userDropdown');
+      if (dropdown) {
+        dropdown.classList.toggle('show');
+      }
+    }
+
+    // Close user menu when clicking outside
+    document.addEventListener('click', function(event) {
+      const userMenu = document.querySelector('.user-menu');
+      const dropdown = document.getElementById('userDropdown');
+      
+      if (userMenu && dropdown && !userMenu.contains(event.target)) {
+        dropdown.classList.remove('show');
+      }
+    });
+
+    // Authentication state - MOVED UP
+    let authToken = localStorage.getItem('authToken');
+    let currentUser = null;
+
+
+    // Paddle initialization is now handled by /scripts/paddle.js
+    
+    // Handle plan selection safely
+    function handlePlanSelection(planName) {
+      console.log('🎯 Plan selected:', planName);
+      
+      // Check if user is logged in
+      const authToken = localStorage.getItem('authToken');
+      const currentUser = localStorage.getItem('currentUser');
+      
+      if (authToken && currentUser) {
+        // User is logged in, proceed with checkout
+        const priceId = planName === 'basic' ? window.PRICE_BASIC : window.PRICE_FULL;
+        console.log('✅ User logged in, starting checkout with priceId:', priceId);
+        startCheckout(priceId);
+      } else {
+        // User not logged in, redirect to signup
+        console.log('🔄 User not logged in, redirecting to signup');
+        window.location.href = `signup?plan=${planName}`;
+      }
+    }
+    
+    // Function already defined at the top of the script
+
+    // FAQ toggle functionality
+    document.addEventListener('DOMContentLoaded', function() {
+      const faqItems = document.querySelectorAll('.faq-item');
+      
+      faqItems.forEach(item => {
+        const question = item.querySelector('.faq-question');
+        
+        question.addEventListener('click', () => {
+          const isActive = item.classList.contains('active');
+          
+          // Close all other FAQ items
+          faqItems.forEach(otherItem => {
+            if (otherItem !== item) {
+              otherItem.classList.remove('active');
+            }
+          });
+          
+          // Toggle current item
+          item.classList.toggle('active', !isActive);
+        });
+      });
+    });
+
+    // Notification function
+    function showNotification(message, type = 'info') {
+      // Create notification element
+      const notification = document.createElement('div');
+      notification.className = `notification notification-${type}`;
+      notification.innerHTML = `
+        <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+        <span>${message}</span>
+      `;
+      
+      // Add to page
+      document.body.appendChild(notification);
+      
+      // Show notification
+      setTimeout(() => notification.classList.add('show'), 100);
+      
+      // Remove notification after 3 seconds
+      setTimeout(() => {
+        notification.classList.remove('show');
+        setTimeout(() => notification.remove(), 300);
+      }, 3000);
+    }
+
+    // Logout function
+    function logout() {
+      localStorage.removeItem('authToken');
+      authToken = null;
+      currentUser = null;
+      showNotification('Logged out successfully', 'success');
+      updateUserInterface();
+    }
+
+    // Authentication state
+
+    // Initialize authentication
+    async function initializeAuth() {
+      if (authToken) {
+        await loadUserProfile();
+      }
+    }
+
+    // Load user data if authenticated
+    initializeAuth();
+
+    // Debug: Test if selectPlan is accessible
+    console.log('selectPlan function available:', typeof window.selectPlan);
+    console.log('Testing selectPlan call...');
+    if (typeof window.selectPlan === 'function') {
+      console.log('✅ selectPlan function is accessible');
+    } else {
+      console.error('❌ selectPlan function is NOT accessible');
+    }
+
+    // Add event listeners as backup for button clicks
+    document.addEventListener('DOMContentLoaded', function() {
+      console.log('🔧 Adding event listeners for plan selection buttons...');
+      
+      // Add click listeners to all plan buttons
+      const planButtons = document.querySelectorAll('[onclick*="selectPlan"]');
+      console.log('Found plan buttons:', planButtons.length);
+      
+      planButtons.forEach((button, index) => {
+        console.log(`Button ${index + 1}:`, button);
+        
+        // Extract plan from onclick attribute
+        const onclickAttr = button.getAttribute('onclick');
+        const planMatch = onclickAttr.match(/selectPlan\('([^']+)'\)/);
+        
+        if (planMatch) {
+          const plan = planMatch[1];
+          console.log(`Adding listener for plan: ${plan}`);
+          
+          button.addEventListener('click', function(e) {
+            e.preventDefault();
+            console.log(`🎯 Event listener triggered for plan: ${plan}`);
+            if (typeof window.selectPlan === 'function') {
+              window.selectPlan(plan);
+            } else {
+              console.error('selectPlan function not available in event listener');
+            }
+          });
+        }
+      });
+    });
+
+    // Modal functions (copied from main page)
+    function showLogin() {
+      const modal = document.getElementById('loginModal');
+      if (modal) {
+        modal.classList.add('show');
+        modal.style.display = 'flex';
+      }
+    }
+
+    function closeLogin() {
+      const modal = document.getElementById('loginModal');
+      if (modal) {
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+      }
+      document.getElementById('loginForm').reset();
+    }
+
+    function showRegister() {
+      const modal = document.getElementById('registerModal');
+      if (modal) {
+        modal.classList.add('show');
+        modal.style.display = 'flex';
+      }
+    }
+
+    function closeRegister() {
+      const modal = document.getElementById('registerModal');
+      if (modal) {
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+      }
+      document.getElementById('registerForm').reset();
+    }
+
+    function switchToRegister() {
+      closeLogin();
+      showRegister();
+    }
+
+    function switchToLogin() {
+      closeRegister();
+      showLogin();
+    }
+
+    // Login function
+    function login() {
+      alert('Login clicked!'); // Debug alert
+      showLogin();
+    }
+
+    // Register function
+    function register() {
+      alert('Register clicked!'); // Debug alert
+      showRegister();
+    }
+
+    // Load user profile
+    async function loadUserProfile() {
+      if (!authToken) return;
+      
+      try {
+        const response = await fetch('/api/auth/profile', {
+          headers: {
+            'Authorization': `Bearer ${authToken}`,
+            'x-device-id': getOrCreateDeviceId()
+          }
+        });
+
+        if (response.ok) {
+          currentUser = await response.json();
+          updateUserInterface();
+        } else {
+          // Token invalid, clear it
+          localStorage.removeItem('authToken');
+          authToken = null;
+          currentUser = null;
+          updateUserInterface();
+        }
+      } catch (error) {
+        console.error('Error loading user profile:', error);
+        localStorage.removeItem('authToken');
+        authToken = null;
+        currentUser = null;
+        updateUserInterface();
+      }
+    }
+
+    // Update user interface based on auth state
+    function updateUserInterface() {
+      const userInfo = document.getElementById('userInfo');
+      const guestInfo = document.getElementById('guestInfo');
+      
+      if (currentUser) {
+        if (userInfo) {
+          const userName = userInfo.querySelector('.user-name');
+          if (userName) userName.textContent = currentUser.name || 'User';
+          userInfo.style.display = 'block';
+        }
+        if (guestInfo) {
+          guestInfo.style.display = 'none';
+        }
+      } else {
+        if (userInfo) {
+          userInfo.style.display = 'none';
+        }
+        if (guestInfo) {
+          guestInfo.style.display = 'block';
+        }
+      }
+    }
+
+    // Device ID management
+    function getOrCreateDeviceId() {
+      try {
+        let id = localStorage.getItem('deviceId');
+        if (!id) {
+          id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : 'dev-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+          localStorage.setItem('deviceId', id);
+        }
+        return id;
+      } catch (_) {
+        return 'dev-fallback';
+      }
+    }
+
+    // Navigate to specific section in main app
+    function navigateToSection(section) {
+      // Store the target section in localStorage
+      localStorage.setItem('targetSection', section);
+      // Navigate to home page
+      window.location.href = 'home';
+    }
+
+    // Login form handler
+    document.addEventListener('DOMContentLoaded', function() {
+      const loginForm = document.getElementById('loginForm');
+      const registerForm = document.getElementById('registerForm');
+      
+      if (loginForm) {
+        loginForm.addEventListener('submit', async function(e) {
+          e.preventDefault();
+          
+          const email = document.getElementById('loginEmail').value;
+          const password = document.getElementById('loginPassword').value;
+          const submitBtn = document.querySelector('#loginForm button[type="submit"]');
+          const originalBtnText = submitBtn.textContent;
+
+          // Show loading state
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Logging in...';
+
+          try {
+            const response = await fetch('/api/auth/login', {
+              method: 'POST',
+              headers: { 
+                'Content-Type': 'application/json',
+                'x-device-id': getOrCreateDeviceId()
+              },
+              body: JSON.stringify({ email, password })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+              authToken = data.token;
+              currentUser = data.user;
+              localStorage.setItem('authToken', authToken);
+              updateUserInterface();
+              closeLogin();
+              showNotification('Login successful! Welcome back!', 'success');
+              // Clear form
+              document.getElementById('loginForm').reset();
+            } else {
+              showNotification(data.error || 'Login failed. Please check your credentials.', 'error');
+            }
+          } catch (error) {
+            console.error('Login error:', error);
+            showNotification('Login failed. Please check your connection and try again.', 'error');
+          } finally {
+            // Reset button state
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalBtnText;
+          }
+        });
+      }
+
+      if (registerForm) {
+        registerForm.addEventListener('submit', async function(e) {
+          e.preventDefault();
+          
+          const name = document.getElementById('registerName').value;
+          const email = document.getElementById('registerEmail').value;
+          const password = document.getElementById('registerPassword').value;
+          const confirmPassword = document.getElementById('confirmPassword').value;
+          const submitBtn = document.querySelector('#registerForm button[type="submit"]');
+          const originalBtnText = submitBtn.textContent;
+
+          // Validation
+          if (password !== confirmPassword) {
+            showNotification('Passwords do not match. Please try again.', 'error');
+            return;
+          }
+
+          if (password.length < 6) {
+            showNotification('Password must be at least 6 characters long.', 'error');
+            return;
+          }
+
+          if (!email.includes('@')) {
+            showNotification('Please enter a valid email address.', 'error');
+            return;
+          }
+
+          // Show loading state
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Creating account...';
+
+          try {
+            const response = await fetch('/api/auth/register', {
+              method: 'POST',
+              headers: { 
+                'Content-Type': 'application/json',
+                'x-device-id': getOrCreateDeviceId()
+              },
+              body: JSON.stringify({ name, email, password })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+              authToken = data.token;
+              currentUser = data.user;
+              localStorage.setItem('authToken', authToken);
+              updateUserInterface();
+              closeRegister();
+              showNotification('Registration successful! Welcome to Smart Stop!', 'success');
+              // Clear form
+              document.getElementById('registerForm').reset();
+            } else {
+              showNotification(data.error || 'Registration failed. Please try again.', 'error');
+            }
+          } catch (error) {
+            console.error('Registration error:', error);
+            showNotification('Registration failed. Please check your connection and try again.', 'error');
+          } finally {
+            // Reset button state
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalBtnText;
+          }
+        });
+      }
+    });
+
+    // Update CTA visibility based on subscription tier
+    async function updateCTAVisibility() {
+      const headerCTA = document.getElementById('headerUpgradeCTA');
+      const footerCTA = document.getElementById('footerUpgradeCTA');
+      
+      // If not logged in, hide CTA on pricing page (they're already here)
+      if (!authToken || !currentUser) {
+        if (headerCTA) headerCTA.style.display = 'none';
+        if (footerCTA) footerCTA.style.display = 'none';
+        return;
+      }
+      
+      try {
+        // Fetch subscription status
+        const response = await fetch('/api/subscription/status', {
+          headers: {
+            'Authorization': `Bearer ${authToken}`,
+            'X-Device-ID': getOrCreateDeviceId()
+          }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          const tier = data.subscription?.tier || 'free';
+          
+          // Only show CTA for free tier users
+          // Hide for Basic and Full tier users
+          const shouldShowCTA = tier === 'free';
+          
+          if (headerCTA) headerCTA.style.display = shouldShowCTA ? 'inline-flex' : 'none';
+          if (footerCTA) footerCTA.style.display = shouldShowCTA ? 'block' : 'none';
+        } else {
+          // If subscription fetch fails, hide CTAs on pricing page
+          if (headerCTA) headerCTA.style.display = 'none';
+          if (footerCTA) footerCTA.style.display = 'none';
+        }
+      } catch (error) {
+        console.error('Failed to check subscription for CTA:', error);
+        // On error, hide CTAs on pricing page
+        if (headerCTA) headerCTA.style.display = 'none';
+        if (footerCTA) footerCTA.style.display = 'none';
+      }
+    }
+    
+    // Load theme on page load
+    // Load and display subscription status
+    async function loadSubscriptionStatus() {
+      if (!authToken || !currentUser) {
+        return; // Not logged in, show default state
+      }
+      
+      try {
+        const response = await fetch('/api/subscription/status', {
+          headers: {
+            'Authorization': `Bearer ${authToken}`,
+            'X-Device-ID': getOrCreateDeviceId()
+          }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          const subscription = data.subscription;
+          
+          // Update pricing cards based on current tier
+          updatePricingCards(subscription);
+          
+          // Update tier badge in user dropdown
+          updateUserTierBadge(subscription.tier || 'free', subscription.status || 'active');
+        }
+      } catch (error) {
+        console.error('Failed to load subscription status:', error);
+      }
+    }
+    
+    function updateUserTierBadge(tier, status = 'active') {
+      const tierBadge = document.getElementById('userTierBadge');
+      if (!tierBadge) return;
+      
+      // Update badge text and style
+      const tierName = tier.charAt(0).toUpperCase() + tier.slice(1);
+      
+      if (tier === 'free') {
+        // Free tier - no checkmark, just tier name
+        tierBadge.innerHTML = tierName;
+        tierBadge.className = 'subscription-badge ' + tier;
+      } else {
+        // Paid tiers (Basic/Full) - show checkmark and status
+        const statusIcon = status === 'active' ? '<i class="fas fa-check-circle"></i>' : '<i class="fas fa-exclamation-circle"></i>';
+        tierBadge.innerHTML = `${statusIcon} ${tierName}`;
+        tierBadge.className = 'subscription-badge ' + tier + ' ' + status;
+      }
+    }
+    
+    function updatePricingCards(subscription) {
+      const tier = subscription.tier || 'free';
+      const usage = subscription.usage || {};
+      const limits = subscription.limits || {};
+      
+      // Update all plan buttons
+      const freeBtn = document.querySelector('.free-plan .btn');
+      const basicBtn = document.querySelector('.pricing-card:nth-child(2) .btn');
+      const fullBtn = document.querySelector('.full-plan .btn');
+      
+      // Reset all buttons first
+      [freeBtn, basicBtn, fullBtn].forEach(btn => {
+        if (btn) {
+          btn.disabled = false;
+          btn.className = 'btn btn-primary btn-full-width';
+        }
+      });
+      
+      // Update based on current tier
+      if (tier === 'free') {
+        if (freeBtn) {
+          freeBtn.textContent = 'Current Plan';
+          freeBtn.disabled = true;
+          freeBtn.className = 'btn btn-disabled btn-full-width';
+        }
+      } else if (tier === 'basic') {
+        if (basicBtn) {
+          basicBtn.textContent = 'Current Plan';
+          basicBtn.disabled = true;
+          basicBtn.className = 'btn btn-disabled btn-full-width';
+        }
+        if (fullBtn) {
+          fullBtn.textContent = 'Upgrade';
+        }
+      } else if (tier === 'full') {
+        if (fullBtn) {
+          fullBtn.textContent = 'Current Plan';
+          fullBtn.disabled = true;
+          fullBtn.className = 'btn btn-disabled btn-full-width';
+        }
+      }
+      
+      // Add usage indicator to current plan
+      const currentCard = document.querySelector(`.${tier}-plan`);
+      if (currentCard && limits.tripsPerMonth !== -1) {
+        const planHeader = currentCard.querySelector('.plan-header');
+        let usageIndicator = currentCard.querySelector('.usage-indicator');
+        
+        if (!usageIndicator) {
+          usageIndicator = document.createElement('div');
+          usageIndicator.className = 'usage-indicator';
+          usageIndicator.style.cssText = 'margin-top: 1rem; padding: 0.75rem; background: rgba(59, 130, 246, 0.1); border-radius: 8px; font-size: 0.875rem;';
+          planHeader.appendChild(usageIndicator);
+        }
+        
+        const used = usage.tripsThisMonth || 0;
+        const limit = limits.tripsPerMonth;
+        const percentage = (used / limit) * 100;
+        
+        usageIndicator.innerHTML = `
+          <div style="margin-bottom: 0.5rem; font-weight: 500;">
+            ${used} / ${limit} trips used this month
+          </div>
+          <div style="width: 100%; height: 6px; background: rgba(0,0,0,0.1); border-radius: 3px; overflow: hidden;">
+            <div style="width: ${percentage}%; height: 100%; background: #3b82f6; transition: width 0.3s;"></div>
+          </div>
+        `;
+      }
+    }
+    
+    window.onload = function() {
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme === 'dark') {
+        document.body.classList.add('dark-theme');
+        const icon = document.querySelector('.theme-toggle i');
+        icon.className = 'fas fa-sun';
+      }
+      
+      // Initialize user interface
+      updateUserInterface();
+      
+      // Load subscription status
+      loadSubscriptionStatus();
+      
+      // Update CTA visibility
+      updateCTAVisibility();
+      
+      // Add event listeners for login/register buttons
+      const loginBtn = document.getElementById('loginBtn');
+      const registerBtn = document.getElementById('registerBtn');
+      
+      if (loginBtn) {
+        loginBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          showLogin();
+        });
+      }
+      
+      if (registerBtn) {
+        registerBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          showRegister();
+        });
+      }
+      
+      // FINAL CHECK: Verify selectPlan function is still available
+      console.log('🔍 FINAL CHECK - selectPlan function status:');
+      console.log('Type:', typeof window.selectPlan);
+      console.log('Function:', window.selectPlan);
+      
+      if (typeof window.selectPlan === 'function') {
+        console.log('✅ selectPlan function is available at page load');
+      } else {
+        console.error('❌ selectPlan function is NOT available at page load');
+      }
+    };
+  </script>
+</body>
+</html>
