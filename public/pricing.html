@@ -7,17 +7,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="styles/styles.css">
-  <!-- Paddle.js SDK -->
-  <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
-  
-  <!-- Paddle Configuration -->
-  <script>
-    window.PADDLE_CLIENT_TOKEN = "live_f074e5bcccf9285568520048d4e";
-    window.loggedInEmail = "";
-    window.PRICE_BASIC = "pri_01k86ws324fsggp7ptwfb1hjy6";
-    window.PRICE_FULL = "pri_01k86wzcy8jy2qc9qabardwx7m";
-  </script>
-  <script src="/scripts/paddle.js"></script>
 </head>
 <body>
   <!-- Header -->
@@ -553,26 +542,17 @@
     let currentUser = null;
 
 
-    // Paddle initialization is now handled by /scripts/paddle.js
-    
-    // Handle plan selection safely
     function handlePlanSelection(planName) {
-      console.log('🎯 Plan selected:', planName);
-      
-      // Check if user is logged in
-      const authToken = localStorage.getItem('authToken');
-      const currentUser = localStorage.getItem('currentUser');
-      
-      if (authToken && currentUser) {
-        // User is logged in, proceed with checkout
-        const priceId = planName === 'basic' ? window.PRICE_BASIC : window.PRICE_FULL;
-        console.log('✅ User logged in, starting checkout with priceId:', priceId);
-        startCheckout(priceId);
-      } else {
-        // User not logged in, redirect to signup
-        console.log('🔄 User not logged in, redirecting to signup');
-        window.location.href = `signup?plan=${planName}`;
+      if (planName === 'free') {
+        window.location.href = 'signup?plan=free';
+        return;
       }
+      const authToken = localStorage.getItem('authToken');
+      if (authToken) {
+        showNotification('Paid plan upgrades are not available online yet. Contact support or continue on the free plan.', 'info');
+        return;
+      }
+      window.location.href = `signup?plan=${planName}`;
     }
     
     // Function already defined at the top of the script

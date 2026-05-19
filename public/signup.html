@@ -616,8 +616,8 @@
           <!-- Step 2: Billing -->
           <div id="step2" class="signup-step" style="display: none;">
             <div class="signup-card-header">
-              <h2>Complete Your Subscription</h2>
-              <p>Secure payment powered by Paddle</p>
+              <h2>Your Plan</h2>
+              <p id="step2Subtitle">Review your selection and continue</p>
             </div>
 
             <!-- Plan Summary -->
@@ -625,23 +625,13 @@
               <!-- Will be populated dynamically -->
             </div>
 
-            <button class="btn-signup" id="checkoutBtn">
-              <span>Proceed to Payment</span>
-            </button>
-
-            <div class="signup-divider">
-              <span>or</span>
-            </div>
+            <p id="paidPlanNotice" style="display: none; margin-bottom: 1rem; font-size: 0.875rem; color: var(--text-muted);">
+              Online payment for paid plans is not available yet. You can start on the free plan and upgrade later.
+            </p>
 
             <button class="btn-signup" id="skipBtn" style="background: var(--bg-tertiary); color: var(--text-primary);">
-              <span>Skip and Start with Free Plan</span>
+              <span>Continue to Dashboard</span>
             </button>
-
-            <div class="signup-footer" style="margin-top: 2rem;">
-              <p style="font-size: 0.75rem; color: var(--text-muted);">
-                <i class="fas fa-lock"></i> Secure payment processing by Paddle
-              </p>
-            </div>
           </div>
         </div>
       </div>
@@ -661,16 +651,32 @@
     const urlParams = new URLSearchParams(window.location.search);
     let planParam = urlParams.get('plan') || 'free';
     
-    // Map price IDs to plan names
-    const priceToPlan = {
-      'pri_01k86ws324fsggp7ptwfb1hjy6': 'basic',
-      'pri_01k86wzcy8jy2qc9qabardwx7m': 'full'
+    const validPlans = ['free', 'basic', 'full'];
+    let selectedPlan = validPlans.includes(planParam) ? planParam : 'free';
+    const step = urlParams.get('step') || '1';
+
+    const PLANS = {
+      free: {
+        name: 'Free',
+        price: '€0',
+        period: '/month',
+        features: ['5 requests per month', '1 destination per trip', 'Basic support']
+      },
+      basic: {
+        name: 'Basic',
+        price: '€2.99',
+        period: '/month',
+        features: ['50 requests per month', 'Up to 3 destinations', 'Priority support', 'Trip history']
+      },
+      full: {
+        name: 'Full',
+        price: '€7.99',
+        period: '/month',
+        features: ['700 requests per month', 'Up to 10 destinations', 'Premium support', 'Advanced analytics']
+      }
     };
     
-    let selectedPlan = priceToPlan[planParam] || planParam;
-    const step = urlParams.get('step') || '1';
-    
-    // Show step 2 (billing) - MOVED UP TO PREVENT REFERENCE ERROR
+    // Show step 2 (plan confirmation)
     function showStep2() {
       // Update progress indicators
       document.getElementById('step1Dot').classList.remove('active');
@@ -720,11 +726,9 @@
         summaryElement.innerHTML = summaryHtml;
       }
       
-      // Hide checkout button for free plan
-      if (selectedPlan === 'free') {
-        document.getElementById('checkoutBtn').style.display = 'none';
-        document.querySelector('.signup-divider').style.display = 'none';
-        document.getElementById('skipBtn').textContent = 'Continue to Dashboard';
+      const paidNotice = document.getElementById('paidPlanNotice');
+      if (paidNotice) {
+        paidNotice.style.display = ['basic', 'full'].includes(selectedPlan) ? 'block' : 'none';
       }
     }
 
@@ -737,33 +741,6 @@
       showStep2();
     }
     
-    // Auto-start checkout logic moved to end of page after Paddle loads
-    
-    // Plan details
-    const PLANS = {
-      free: {
-        name: 'Free',
-        price: '€0',
-        period: '/month',
-        features: ['5 requests per month', '1 destination per trip', 'Basic support'],
-        paddleProductId: null
-      },
-      basic: {
-        name: 'Basic',
-        price: '€2.99',
-        period: '/month',
-        features: ['50 requests per month', 'Up to 3 destinations', 'Priority support', 'Trip history'],
-        paddleProductId: 'pri_01k86ws324fsggp7ptwfb1hjy6'
-      },
-      full: {
-        name: 'Full',
-        price: '€7.99',
-        period: '/month',
-        features: ['700 requests per month', 'Up to 10 destinations', 'Premium support', 'Advanced analytics'],
-        paddleProductId: 'pri_01k86wzcy8jy2qc9qabardwx7m'
-      }
-    };
-
     // Device ID management
     function getOrCreateDeviceId() {
       let deviceId = localStorage.getItem('deviceId');
@@ -773,8 +750,6 @@
       }
       return deviceId;
     }
-
-    // Paddle initialization is now handled by /scripts/paddle.js
 
     // Step 1: Registration - Wait for DOM to be ready
     document.addEventListener('DOMContentLoaded', function() {
@@ -873,64 +848,6 @@
     });
 
     // Functions already defined above
-
-    // Step 2: Checkout
-    document.getElementById('checkoutBtn').addEventListener('click', async function() {
-      const plan = PLANS[selectedPlan];
-      const authToken = localStorage.getItem('authToken');
-      
-      if (!authToken) {
-        alert('Session expired. Please refresh and try again.');
-        return;
-      }
-      
-      document.getElementById('loadingOverlay').classList.add('show');
-      
-      try {
-        // Validate tier before making request
-        if (!['basic', 'full'].includes(selectedPlan)) {
-          throw new Error('Invalid subscription tier');
-        }
-        
-        // Create checkout session
-        const response = await fetch('/api/subscription/checkout', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${authToken}`,
-            'X-Device-ID': getOrCreateDeviceId()
-          },
-          body: JSON.stringify({ tier: selectedPlan })
-        });
-        
-        const data = await response.json();
-        
-        if (response.ok) {
-          // Hide loading overlay first
-          document.getElementById('loadingOverlay').classList.remove('show');
-          
-          // Start Paddle checkout
-          const priceId = data.checkout.productId;
-          if (typeof startCheckout === 'function') {
-            startCheckout(priceId);
-          } else {
-            // Wait for Paddle to be ready
-            setTimeout(() => {
-              if (typeof startCheckout === 'function') {
-                startCheckout(priceId);
-              } else {
-                alert('Payment system not ready. Please try again.');
-              }
-            }, 1000);
-          }
-        } else {
-          throw new Error(data.error || 'Failed to create checkout');
-        }
-      } catch (error) {
-        alert('Failed to start checkout. Please try again.');
-        document.getElementById('loadingOverlay').classList.remove('show');
-      }
-    });
 
     // Wait for DOM to be ready for remaining event listeners
     document.addEventListener('DOMContentLoaded', function() {
@@ -1048,19 +965,5 @@
     </div>
   </div>
 </body>
-
-<!-- Paddle.js SDK -->
-<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
-
-<!-- Paddle Configuration -->
-<script>
-  window.PADDLE_CLIENT_TOKEN = "live_f074e5bcccf9285568520048d4e";
-  window.loggedInEmail = "";
-  window.PRICE_BASIC = "pri_01k86ws324fsggp7ptwfb1hjy6";
-  window.PRICE_FULL = "pri_01k86wzcy8jy2qc9qabardwx7m";
-</script>
-<script src="/scripts/paddle.js"></script>
-
-
 </html>
 

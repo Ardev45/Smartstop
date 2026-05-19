@@ -809,6 +809,117 @@ button:disabled:hover {
   transform: translateY(-1px) scale(1.02);
 }
 
+/* Chain confirmation UI */
+.chain-confirmation {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  background: var(--bg-primary);
+  border: 2px solid var(--primary-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  animation: slideDown 0.3s ease-out;
+}
+
+.chain-confirmation.confirmed {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.05);
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.chain-confirmation-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.chain-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+}
+
+.chain-photo {
+  width: 50px;
+  height: 50px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  border: 1px solid var(--border-color);
+}
+
+.chain-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.chain-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.chain-locations {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.chain-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.chain-confirm-btn,
+.chain-reject-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+  font-size: 0.9rem;
+}
+
+.chain-confirm-btn {
+  background: #10b981;
+  color: white;
+}
+
+.chain-confirm-btn:hover:not(:disabled) {
+  background: #059669;
+  transform: scale(1.1);
+}
+
+.chain-reject-btn {
+  background: #ef4444;
+  color: white;
+}
+
+.chain-reject-btn:hover:not(:disabled) {
+  background: #dc2626;
+  transform: scale(1.1);
+}
+
+.chain-confirm-btn:disabled,
+.chain-reject-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .stop-options {
   display: flex;
   flex-direction: column;

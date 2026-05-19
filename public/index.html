@@ -1855,6 +1855,12 @@
       `;
       container.appendChild(wrapper);
       
+      // Initialize chain detection for the new keyword input
+      const newKeywordInput = wrapper.querySelector('.stop-keyword');
+      if (newKeywordInput) {
+        initChainDetection(newKeywordInput);
+      }
+      
       // Update button visibility based on current stop count
       if (container.classList.contains('segment-stop-container')) {
         // For segment containers, use the segment-specific logic
@@ -2085,6 +2091,11 @@
           </div>
         `;
         stopContainer.appendChild(segmentDiv);
+        
+        // Initialize chain detection for keyword inputs in this segment
+        segmentDiv.querySelectorAll('.stop-keyword').forEach(input => {
+          initChainDetection(input);
+        });
         
         // Update button visibility for this segment
         const segmentContainer = segmentDiv.querySelector('.segment-stop-container');
@@ -2496,7 +2507,17 @@
           }
 
           keywordInputs.forEach((input, idx) => {
-            const keywordObj = { keyword: clean(input.value) };
+            let keyword = clean(input.value);
+            
+            // Check if chain is confirmed for this input
+            const chainState = chainStates.get(input);
+            if (chainState && chainState.confirmed && chainState.chainInfo) {
+              // Use chain name for search when confirmed
+              keyword = chainState.chainInfo.chainName;
+              console.log(`   🔗 Segment ${segmentIndex + 1}: Using confirmed chain "${keyword}" instead of original keyword`);
+            }
+            
+            const keywordObj = { keyword };
             // Include preference if this segment should use System 2
             if (segmentShouldUseSystem2 && preferenceInputs[idx]) {
               keywordObj.preference = preferenceInputs[idx].value;
@@ -2538,7 +2559,17 @@
       const preferenceInputs = document.querySelectorAll('.stop-preference');
 
       const keywords = Array.from(keywordInputs).map((input, idx) => {
-        const keywordObj = { keyword: clean(input.value) };
+        let keyword = clean(input.value);
+        
+        // Check if chain is confirmed for this input
+        const chainState = chainStates.get(input);
+        if (chainState && chainState.confirmed && chainState.chainInfo) {
+          // Use chain name for search when confirmed
+          keyword = chainState.chainInfo.chainName;
+          console.log(`   🔗 Using confirmed chain "${keyword}" instead of original keyword`);
+        }
+        
+        const keywordObj = { keyword };
         if (useSystem2 && preferenceInputs[idx]) {
           keywordObj.preference = preferenceInputs[idx].value;
         }
@@ -3186,6 +3217,184 @@
       e.stopPropagation();
     });
 
+    // Chain detection functionality
+    const chainDetectionDebounces = new Map();
+    const chainStates = new Map(); // Store chain state per input: { confirmed: true/false, chainInfo: {...} }
+
+    function initChainDetection(input) {
+      if (!input || input.dataset.chainDetectionInitialized === 'true') return;
+      input.dataset.chainDetectionInitialized = 'true';
+
+      // Debounced chain detection on input
+      input.addEventListener('input', function() {
+        const keyword = this.value.trim();
+        
+        // Clear existing chain confirmation if keyword changes
+        if (chainStates.has(this)) {
+          const state = chainStates.get(this);
+          if (state.chainInfo && state.chainInfo.originalKeyword !== keyword) {
+            hideChainConfirmation(this);
+            chainStates.delete(this);
+          }
+        }
+
+        // Clear existing debounce for this input
+        if (chainDetectionDebounces.has(this)) {
+          clearTimeout(chainDetectionDebounces.get(this));
+        }
+
+        // Only check if keyword is at least 3 characters
+        if (keyword.length < 3) {
+          return;
+        }
+
+        // Debounce the API call
+        const debounceId = setTimeout(() => {
+          checkForChain(this, keyword);
+        }, 800); // 800ms debounce
+
+        chainDetectionDebounces.set(this, debounceId);
+      });
+
+      // Also check on blur
+      input.addEventListener('blur', function() {
+        const keyword = this.value.trim();
+        if (keyword.length >= 3 && !chainStates.has(this)) {
+          checkForChain(this, keyword);
+        }
+      });
+    }
+
+    async function checkForChain(input, keyword) {
+      try {
+        const deviceId = getOrCreateDeviceId();
+        const apiKey = document.getElementById('apiKeyInput')?.value || '';
+        
+        const response = await fetch('/api/check-chain', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-device-id': deviceId,
+            ...(apiKey && { 'x-api-key': apiKey })
+          },
+          body: JSON.stringify({ keyword })
+        });
+
+        if (!response.ok) {
+          console.warn('Chain detection API error:', response.status);
+          return;
+        }
+
+        const data = await response.json();
+        
+        if (data.detected && data.chainName) {
+          showChainConfirmation(input, {
+            keyword,
+            chainName: data.chainName,
+            baseName: data.baseName,
+            photoReference: data.photoReference,
+            locationCount: data.locationCount,
+            placeId: data.placeId
+          });
+        }
+      } catch (error) {
+        console.error('Error checking for chain:', error);
+      }
+    }
+
+    function showChainConfirmation(input, chainInfo) {
+      // Remove any existing confirmation UI
+      hideChainConfirmation(input);
+
+      const stopField = input.closest('.stop-field');
+      if (!stopField) return;
+
+      // Create confirmation UI - use proxy endpoint for photo if we have photoReference
+      const photoUrl = chainInfo.photoReference 
+        ? `/api/place-photo?photoreference=${chainInfo.photoReference}&maxwidth=80`
+        : null;
+
+      const confirmationDiv = document.createElement('div');
+      confirmationDiv.className = 'chain-confirmation';
+      confirmationDiv.innerHTML = `
+        <div class="chain-confirmation-content">
+          <div class="chain-info">
+            ${photoUrl ? `
+              <img src="${photoUrl}" 
+                   alt="${chainInfo.chainName}" 
+                   class="chain-photo"
+                   onerror="this.style.display='none'">
+            ` : ''}
+            <div class="chain-details">
+              <span class="chain-name">${escapeHtml(chainInfo.chainName)}</span>
+              <span class="chain-locations">${chainInfo.locationCount} locations</span>
+            </div>
+          </div>
+          <div class="chain-actions">
+            <button type="button" class="chain-confirm-btn" onclick="confirmChain(this)" title="Confirm this chain">
+              <i class="fas fa-check"></i>
+            </button>
+            <button type="button" class="chain-reject-btn" onclick="rejectChain(this)" title="Not this chain">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+        </div>
+      `;
+
+      stopField.appendChild(confirmationDiv);
+      
+      // Store chain info with input reference
+      chainStates.set(input, {
+        confirmed: false,
+        chainInfo: { ...chainInfo, originalKeyword: chainInfo.keyword }
+      });
+    }
+
+    function hideChainConfirmation(input) {
+      const stopField = input.closest('.stop-field');
+      if (stopField) {
+        const existing = stopField.querySelector('.chain-confirmation');
+        if (existing) {
+          existing.remove();
+        }
+      }
+    }
+
+    window.confirmChain = function(button) {
+      const confirmationDiv = button.closest('.chain-confirmation');
+      const stopField = confirmationDiv.closest('.stop-field');
+      const input = stopField.querySelector('.stop-keyword');
+      
+      if (chainStates.has(input)) {
+        chainStates.set(input, { ...chainStates.get(input), confirmed: true });
+        confirmationDiv.classList.add('confirmed');
+        button.disabled = true;
+        button.closest('.chain-actions').querySelector('.chain-reject-btn').disabled = true;
+      }
+    };
+
+    window.rejectChain = function(button) {
+      const confirmationDiv = button.closest('.chain-confirmation');
+      const stopField = confirmationDiv.closest('.stop-field');
+      const input = stopField.querySelector('.stop-keyword');
+      
+      hideChainConfirmation(input);
+      chainStates.delete(input);
+    };
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Initialize chain detection for all existing keyword inputs on page load
+    function initAllChainDetection() {
+      document.querySelectorAll('.stop-keyword').forEach(input => {
+        initChainDetection(input);
+      });
+    }
+
     // Initialize
     window.initAutocomplete = initAutocomplete;
     window.onload = () => {
@@ -3194,6 +3403,7 @@
       initAutocomplete();
       initFormSubmission(); // Initialize form submission
       checkAuthStatus(); // Check authentication status on page load
+      initAllChainDetection(); // Initialize chain detection
       
       // Check for URL parameters (e.g., ?action=login from signup page)
       const urlParams = new URLSearchParams(window.location.search);

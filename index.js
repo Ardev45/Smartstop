@@ -3,7 +3,7 @@ dotenv.config();
 
 const express = require('express');
 const axios = require('axios');
-const { getCoordinates, getStopsAlongRoute, getPlaceDetails, getTimezoneOffsetMinutes } = require('./services/places');
+const { getCoordinates, getStopsAlongRoute, getPlaceDetails, getTimezoneOffsetMinutes, detectChain } = require('./services/places');
 const { getRoute } = require('./services/directions');
 const { findBestStop, findBestStopCombo } = require('./utils/scorer');
 const { findBestStopInSegmentByPolyline, findBestStopsComboInSegment, findBestStopsComboRouteConditioned } = require('./utils/scorer2');
@@ -238,32 +238,6 @@ app.get('/api/maps/js', async (req, res) => {
   }
 });
 
-// Middleware to inject Paddle configuration
-app.use((req, res, next) => {
-  // Validate required environment variables
-  if (!process.env.PADDLE_CLIENT_TOKEN) {
-    console.warn('⚠️ PADDLE_CLIENT_TOKEN not set in environment variables');
-  }
-  if (!process.env.PADDLE_NOTIFICATION_SECRET) {
-    console.warn('⚠️ PADDLE_NOTIFICATION_SECRET not set in environment variables');
-  }
-  
-  // Get user email if authenticated
-  let userEmail = '';
-  if (req.user) {
-    userEmail = req.user.email;
-  }
-  
-  // Inject Paddle config into response locals
-  res.locals.paddleConfig = {
-    clientToken: process.env.PADDLE_CLIENT_TOKEN || 'live_f074e5bcccf9285568520048d4e',
-    userEmail: userEmail,
-    priceBasic: process.env.SMARTSTOP_PRICE_BASIC || 'pri_01k86ws324fsggp7ptwfb1hjy6',
-    priceFull: process.env.SMARTSTOP_PRICE_FULL || 'pri_01k86wzcy8jy2qc9qabardwx7m'
-  };
-  next();
-});
-
 // Serve the main HTML page
 app.get('/', (req, res) => {
   res.sendFile('index.html', { root: 'public' });
@@ -283,26 +257,7 @@ app.get('/features', (req, res) => {
 });
 
 app.get('/pricing', (req, res) => {
-  // Read the HTML file and inject Paddle config
-  const fs = require('fs');
-  const path = require('path');
-  const htmlPath = path.join(__dirname, 'public', 'pricing.html');
-  
-  fs.readFile(htmlPath, 'utf8', (err, data) => {
-    if (err) {
-      return res.status(500).send('Error loading pricing page');
-    }
-    
-    // Replace the hardcoded values with dynamic ones
-    const config = res.locals.paddleConfig;
-    const updatedHtml = data
-      .replace('window.PADDLE_CLIENT_TOKEN = "live_f074e5bcccf9285568520048d4e";', `window.PADDLE_CLIENT_TOKEN = "${config.clientToken}";`)
-      .replace('window.loggedInEmail = "";', `window.loggedInEmail = "${config.userEmail}";`)
-      .replace('window.PRICE_BASIC = "pri_01k86ws324fsggp7ptwfb1hjy6";', `window.PRICE_BASIC = "${config.priceBasic}";`)
-      .replace('window.PRICE_FULL = "pri_01k86wzcy8jy2qc9qabardwx7m";', `window.PRICE_FULL = "${config.priceFull}";`);
-    
-    res.send(updatedHtml);
-  });
+  res.sendFile('pricing.html', { root: 'public' });
 });
 
 app.get('/privacy', (req, res) => {
@@ -314,26 +269,7 @@ app.get('/terms', (req, res) => {
 });
 
 app.get('/signup', (req, res) => {
-  // Read the HTML file and inject Paddle config
-  const fs = require('fs');
-  const path = require('path');
-  const htmlPath = path.join(__dirname, 'public', 'signup.html');
-  
-  fs.readFile(htmlPath, 'utf8', (err, data) => {
-    if (err) {
-      return res.status(500).send('Error loading signup page');
-    }
-    
-    // Replace the hardcoded values with dynamic ones
-    const config = res.locals.paddleConfig;
-    const updatedHtml = data
-      .replace('window.PADDLE_CLIENT_TOKEN = "live_f074e5bcccf9285568520048d4e";', `window.PADDLE_CLIENT_TOKEN = "${config.clientToken}";`)
-      .replace('window.loggedInEmail = "";', `window.loggedInEmail = "${config.userEmail}";`)
-      .replace('window.PRICE_BASIC = "pri_01k86ws324fsggp7ptwfb1hjy6";', `window.PRICE_BASIC = "${config.priceBasic}";`)
-      .replace('window.PRICE_FULL = "pri_01k86wzcy8jy2qc9qabardwx7m";', `window.PRICE_FULL = "${config.priceFull}";`);
-    
-    res.send(updatedHtml);
-  });
+  res.sendFile('signup.html', { root: 'public' });
 });
 
 // Redirect .html requests to clean URLs
@@ -441,6 +377,59 @@ app.post('/api/auth/login', async (req, res) => {
   } catch (error) {
     console.error('Login error:', error);
     res.status(500).json({ error: 'Login failed' });
+  }
+});
+
+// Place photo proxy endpoint (to avoid exposing API key in frontend)
+app.get('/api/place-photo', requireApiKey, async (req, res) => {
+  const { photoreference, maxwidth } = req.query;
+  
+  if (!photoreference) {
+    return res.status(400).json({ error: 'photoreference is required' });
+  }
+
+  try {
+    const photoUrl = `https://maps.googleapis.com/maps/api/place/photo?photoreference=${photoreference}&maxwidth=${maxwidth || 400}&key=${process.env.GOOGLE_MAPS_API_KEY}`;
+    
+    // Redirect to Google's photo URL
+    res.redirect(photoUrl);
+  } catch (error) {
+    console.error('❌ Error in place photo endpoint:', error);
+    res.status(500).json({ error: 'Failed to fetch photo' });
+  }
+});
+
+// Chain detection endpoint
+app.post('/api/check-chain', requireApiKey, async (req, res) => {
+  const contentType = req.headers['content-type'] || '';
+  if (!contentType.includes('application/json')) {
+    return res.status(415).json({ error: 'Unsupported Media Type. Use application/json.' });
+  }
+
+  const { keyword } = req.body;
+  
+  if (!keyword || typeof keyword !== 'string' || keyword.trim().length < 2) {
+    return res.status(400).json({ error: 'Keyword must be a non-empty string with at least 2 characters' });
+  }
+
+  try {
+    const chainInfo = await detectChain(keyword.trim());
+    
+    if (chainInfo && chainInfo.detected) {
+      res.json({
+        detected: true,
+        chainName: chainInfo.chainName,
+        baseName: chainInfo.baseName,
+        photoReference: chainInfo.photoReference,
+        locationCount: chainInfo.locationCount,
+        placeId: chainInfo.placeId
+      });
+    } else {
+      res.json({ detected: false });
+    }
+  } catch (error) {
+    console.error('❌ Error in chain detection endpoint:', error);
+    res.status(500).json({ error: 'Failed to check for chain detection' });
   }
 });
 
@@ -2222,50 +2211,12 @@ app.get('/api/subscription/status', authenticateToken, async (req, res) => {
   }
 });
 
-// Create Paddle checkout session
-app.post('/api/subscription/checkout', authenticateToken, async (req, res) => {
-  try {
-    const { tier } = req.body;
-    
-    if (!['basic', 'full'].includes(tier)) {
-      return res.status(400).json({ error: 'Invalid subscription tier' });
-    }
-    
-    const user = await User.findById(req.userId);
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-    
-    // Paddle product IDs
-    const PADDLE_PRODUCTS = {
-      basic: 'pri_01k86ws324fsggp7ptwfb1hjy6',
-      full: 'pri_01k86wzcy8jy2qc9qabardwx7m'
-    };
-    
-    // Return the product ID and user info for frontend to handle
-    const checkoutData = {
-      productId: PADDLE_PRODUCTS[tier],
-      tier,
-      userEmail: user.email,
-      userId: req.userId
-      // TODO: Add webhook URL and checkout URL when implementing Paddle properly
-    };
-    
-    res.json({ checkout: checkoutData });
-  } catch (err) {
-    console.error('Checkout creation error:', err);
-    res.status(500).json({ error: 'Failed to create checkout session' });
-  }
-});
-
 // Cancel subscription
 app.post('/api/subscription/cancel', authenticateToken, async (req, res) => {
   try {
     await User.cancelSubscription(req.userId);
-    
-    // TODO: Cancel subscription in Paddle when implementing payment integration
-    
-    res.json({ 
+
+    res.json({
       message: 'Subscription cancelled successfully',
       note: 'Your subscription will remain active until the end of the current billing period'
     });
@@ -2274,323 +2225,6 @@ app.post('/api/subscription/cancel', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'Failed to cancel subscription' });
   }
 });
-
-// Paddle checkout initiation
-app.post('/api/paddle/start', optionalAuth, async (req, res) => {
-  try {
-    const { priceId } = req.body;
-    if (!priceId) return res.status(400).json({ error: 'Missing plan' });
-
-    // Map price ID to plan name
-    const priceToPlan = {
-      'pri_01k86ws324fsggp7ptwfb1hjy6': 'basic',
-      'pri_01k86wzcy8jy2qc9qabardwx7m': 'full'
-    };
-    
-    const planName = priceToPlan[priceId];
-    if (!planName) {
-      return res.status(400).json({ error: 'Invalid price ID' });
-    }
-
-    // Check if user is authenticated
-    if (!req.userId) {
-      return res.json({ redirect: `/signup?plan=${planName}` });
-    }
-
-    // Get user info for custom_data and existing customer ID
-    const user = await User.findById(req.userId);
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    // User is authenticated, proceed with checkout
-    return res.json({ 
-      proceed: true,
-      userId: req.userId,
-      tier: planName,
-      customerId: user.subscription?.paddleCustomerId || null
-    });
-  } catch (err) {
-    console.error('Paddle start error:', err);
-    res.status(500).json({ error: 'Failed to start checkout' });
-  }
-});
-
-// Paddle subscription status
-app.get('/api/paddle/status', authenticateToken, async (req, res) => {
-  try {
-    const user = await User.findById(req.userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
-
-    res.json({
-      subscription: user.subscription,
-      usage: user.usage
-    });
-  } catch (err) {
-    console.error('Paddle status error:', err);
-    res.status(500).json({ error: 'Failed to get subscription status' });
-  }
-});
-
-// Paddle webhook handler
-app.post('/api/paddle/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
-  try {
-    // Validate HMAC signature
-    const webhookSecret = process.env.PADDLE_NOTIFICATION_SECRET;
-    const signature = req.headers['paddle-signature'];
-    
-    if (!signature || !webhookSecret) {
-      return res.status(401).json({ error: 'Missing signature or secret' });
-    }
-
-    // Verify signature (Paddle uses timestamped format: ts=timestamp,v1=signature)
-    const crypto = require('crypto');
-    
-    // Handle both timestamped format (ts=...,v1=...) and simple HMAC
-    let isValid = false;
-    if (signature.includes('ts=') && signature.includes('v1=')) {
-      // Timestamped format: extract v1 signature
-      const parts = signature.split(',');
-      const v1Part = parts.find(p => p.startsWith('v1='));
-      if (v1Part) {
-        const receivedSig = v1Part.split('=')[1];
-        const expectedSignature = crypto
-          .createHmac('sha256', webhookSecret)
-          .update(req.body)
-          .digest('hex');
-        isValid = crypto.timingSafeEqual(
-          Buffer.from(receivedSig),
-          Buffer.from(expectedSignature)
-        );
-      }
-    } else {
-      // Simple HMAC format (fallback)
-      const expectedSignature = crypto
-        .createHmac('sha256', webhookSecret)
-        .update(req.body)
-        .digest('hex');
-      isValid = crypto.timingSafeEqual(
-        Buffer.from(signature),
-        Buffer.from(expectedSignature)
-      );
-    }
-    
-    if (!isValid) {
-      console.error('Invalid webhook signature');
-      return res.status(401).json({ error: 'Invalid signature' });
-    }
-
-    const event = JSON.parse(req.body);
-    console.log('Paddle webhook received:', event.type);
-
-    // Handle different event types with error handling
-    try {
-      switch (event.type) {
-        case 'subscription.created':
-          await handleSubscriptionCreated(event);
-          break;
-        case 'transaction.completed':
-          await handleTransactionCompleted(event);
-          break;
-        case 'subscription.updated':
-          await handleSubscriptionUpdated(event);
-          break;
-        case 'subscription.canceled':
-          await handleSubscriptionCanceled(event);
-          break;
-        case 'payment.failed':
-          await handlePaymentFailed(event);
-          break;
-        default:
-          console.log('Unhandled event type:', event.type);
-      }
-    } catch (handlerError) {
-      // Log but don't fail the webhook - we already validated signature
-      console.error(`Error handling ${event.type}:`, handlerError);
-      // Still return 204 to prevent Paddle retries for our bugs
-      return res.status(204).send();
-    }
-
-    res.status(204).send(); // No content
-  } catch (err) {
-    console.error('Paddle webhook error:', err);
-    res.status(500).json({ error: 'Webhook processing failed' });
-  }
-});
-
-// Webhook event handlers
-async function handleSubscriptionCreated(event) {
-  const { data } = event;
-  const customerId = data.customer_id;
-  const subscriptionId = data.id;
-  const email = data.customer?.email;
-  
-  // Determine tier from price ID or custom_data
-  let tier = 'free';
-  const priceId = data.items?.[0]?.price?.id;
-  if (priceId === 'pri_01k86ws324fsggp7ptwfb1hjy6') {
-    tier = 'basic';
-  } else if (priceId === 'pri_01k86wzcy8jy2qc9qabardwx7m') {
-    tier = 'full';
-  }
-  
-  // Use custom_data.userId if available (most reliable), otherwise search by email/customer ID
-  let user = null;
-  const customData = data.custom_data;
-  if (customData?.userId) {
-    user = await User.findById(customData.userId);
-    if (customData.tier) {
-      tier = customData.tier; // Use tier from custom_data if available
-    }
-  }
-  
-  if (!user && customerId) {
-    user = await User.findByPaddleCustomerId(customerId);
-  }
-  if (!user && email) {
-    user = await User.findByEmail(email);
-  }
-
-  if (user) {
-    // Only update if subscription doesn't already exist (idempotency check)
-    if (user.subscription?.paddleSubscriptionId === subscriptionId) {
-      console.log(`Subscription ${subscriptionId} already processed for user ${user._id}`);
-      return;
-    }
-    
-    await User.updateSubscription(user._id, {
-      tier: tier,
-      paddleCustomerId: customerId,
-      paddleSubscriptionId: subscriptionId,
-      subscriptionStatus: 'active',
-      currentPeriodEnd: data.next_billed_at ? new Date(data.next_billed_at) : undefined,
-      status: 'active'
-    });
-    console.log(`✅ Subscription created for user ${user._id}, tier: ${tier}`);
-  } else {
-    console.warn('⚠️ Could not find user for subscription:', { customerId, email, customData });
-  }
-}
-
-async function handleTransactionCompleted(event) {
-  const { data } = event;
-  const customerId = data.customer_id;
-  
-  // Find user using same logic as subscription.created
-  let user = null;
-  const customData = data.custom_data;
-  if (customData?.userId) {
-    user = await User.findById(customData.userId);
-  }
-  
-  if (!user && customerId) {
-    user = await User.findByPaddleCustomerId(customerId);
-  }
-  
-  if (!user && data.customer?.email) {
-    user = await User.findByEmail(data.customer.email);
-  }
-  
-  if (user) {
-    await User.updateSubscription(user._id, {
-      subscriptionStatus: 'active',
-      currentPeriodEnd: data.next_billed_at ? new Date(data.next_billed_at) : undefined,
-      status: 'active'
-    });
-    console.log(`✅ Transaction completed for user ${user._id}`);
-  }
-}
-
-async function handleSubscriptionUpdated(event) {
-  const { data } = event;
-  const customerId = data.customer_id;
-  
-  // Determine tier from price ID if items changed
-  let tier = null;
-  const priceId = data.items?.[0]?.price?.id;
-  if (priceId === 'pri_01k86ws324fsggp7ptwfb1hjy6') {
-    tier = 'basic';
-  } else if (priceId === 'pri_01k86wzcy8jy2qc9qabardwx7m') {
-    tier = 'full';
-  }
-  
-  // Find user
-  let user = null;
-  const customData = data.custom_data;
-  if (customData?.userId) {
-    user = await User.findById(customData.userId);
-    if (customData.tier && !tier) {
-      tier = customData.tier;
-    }
-  }
-  
-  if (!user && customerId) {
-    user = await User.findByPaddleCustomerId(customerId);
-  }
-  
-  if (user) {
-    const updateData = {
-      subscriptionStatus: data.status,
-      currentPeriodEnd: data.next_billed_at ? new Date(data.next_billed_at) : undefined
-    };
-    
-    if (tier) {
-      updateData.tier = tier;
-    }
-    
-    await User.updateSubscription(user._id, updateData);
-    console.log(`✅ Subscription updated for user ${user._id}`);
-  }
-}
-
-async function handleSubscriptionCanceled(event) {
-  const { data } = event;
-  const customerId = data.customer_id;
-  
-  // Find user using same logic
-  let user = null;
-  const customData = data.custom_data;
-  if (customData?.userId) {
-    user = await User.findById(customData.userId);
-  }
-  
-  if (!user && customerId) {
-    user = await User.findByPaddleCustomerId(customerId);
-  }
-  
-  if (user) {
-    await User.updateSubscription(user._id, {
-      subscriptionStatus: 'canceled',
-      status: 'cancelled'
-    });
-    console.log(`✅ Subscription canceled for user ${user._id}`);
-  }
-}
-
-async function handlePaymentFailed(event) {
-  const { data } = event;
-  const customerId = data.customer_id;
-  
-  // Find user using same logic
-  let user = null;
-  const customData = data.custom_data;
-  if (customData?.userId) {
-    user = await User.findById(customData.userId);
-  }
-  
-  if (!user && customerId) {
-    user = await User.findByPaddleCustomerId(customerId);
-  }
-  
-  if (user) {
-    await User.updateSubscription(user._id, {
-      subscriptionStatus: 'past_due',
-      status: 'past_due'
-    });
-    console.log(`⚠️ Payment failed for user ${user._id}`);
-  }
-}
-
 
 // Usage info endpoint
 app.get('/usage', (req, res) => {

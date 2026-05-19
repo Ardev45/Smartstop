@@ -20,10 +20,8 @@ class User {
       status: 'active', // 'active' | 'cancelled' | 'expired' | 'past_due'
       startDate: new Date(),
       endDate: null,
-      paddleSubscriptionId: null,
-      paddleCustomerId: null,
-      subscriptionStatus: 'active', // Paddle subscription status
-      currentPeriodEnd: null // Paddle billing period end
+      subscriptionStatus: 'active',
+      currentPeriodEnd: null
     };
     
     // Usage tracking
@@ -236,23 +234,6 @@ class User {
     );
   }
 
-  // Find user by Paddle customer ID
-  static async findByPaddleCustomerId(customerId) {
-    const db = await connectToDatabase();
-    const users = db.collection('users');
-    
-    const userData = await users.findOne({ 'subscription.paddleCustomerId': customerId });
-    return userData ? new User(userData) : null;
-  }
-
-  // Find user by email
-  static async findByEmail(email) {
-    const db = await connectToDatabase();
-    const users = db.collection('users');
-    
-    const userData = await users.findOne({ email: email });
-    return userData ? new User(userData) : null;
-  }
 }
 
 module.exports = User;
